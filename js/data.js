@@ -66,6 +66,9 @@ const FISH = [
   { id: 'b_iwana',  spot: 'valley', name: '幻の白髭イワナ', hp: 1260, res: 24, pull: 26, esc: .30, diff: 5, exp: 600, price: 4000, size: [60, 80], w: 0, tags: ['大物', '警戒', '根魚'], likes: ['minnow'], color: '#e6e2d3', shape: 'normal', boss: true,
     bossText: '霧の奥で目撃される白い巨体。姿を見た者は少ない。' },
 
+  { id: 'ginmekki', spot: 'valley', name: 'ギンメッキ',   hp: 4,   res: 0,  pull: 5,  esc: .45, diff: 1, exp: 250,  price: 200,   size: [14, 20],  w: 4,  tags: ['回遊'], likes: ['spinner'], color: '#c8d0dc', shape: 'slim', metal: true,
+    rareText: '銀色に輝く小魚。めったに姿を見せず、すぐに逃げてしまう。' },
+
   // 潮風の港
   { id: 'aji',      spot: 'harbor', name: 'アジ',         hp: 210,  res: 15, pull: 13, esc: .20, diff: 1, exp: 40,   price: 120,   size: [15, 30],  w: 30, tags: ['回遊'], likes: ['jig', 'spoon'],     color: '#a9b8bf', shape: 'slim' },
   { id: 'mebaru',   spot: 'harbor', name: 'メバル',       hp: 285,  res: 20, pull: 15, esc: .20, diff: 2, exp: 55,   price: 220,   size: [18, 30],  w: 25, tags: ['根魚', '警戒'], likes: ['worm', 'minnow'], color: '#6a5a4a', shape: 'round' },
@@ -73,6 +76,9 @@ const FISH = [
   { id: 'seabass',  spot: 'harbor', name: 'シーバス',     hp: 540, res: 28, pull: 24, esc: .35, diff: 3, exp: 110,  price: 600,   size: [50, 80],  w: 15, tags: ['回遊'], likes: ['minnow', 'jig'],    color: '#b4c0c8', shape: 'normal' },
   { id: 'b_seabass',spot: 'harbor', name: '港の番人 鉄面', hp: 1800, res: 34, pull: 32, esc: .35, diff: 5, exp: 900, price: 6000, size: [90, 115], w: 0, tags: ['大物', '回遊'], likes: ['minnow'], color: '#8796a3', shape: 'normal', boss: true,
     bossText: '何本ものルアーを口に残した歴戦の大型魚。' },
+
+  { id: 'mirroraji', spot: 'harbor', name: 'ミラーアジ',  hp: 5,   res: 0,  pull: 8,  esc: .45, diff: 1, exp: 450,  price: 400,   size: [18, 28],  w: 4,  tags: ['回遊'], likes: ['jig'], color: '#c8d0dc', shape: 'normal', metal: true,
+    rareText: '鏡のような体で光を跳ね返す。釣れたら港じゅうの噂になる。' },
 
   // 荒波の磯
   { id: 'kasago',   spot: 'rocks', name: 'カサゴ',        hp: 420, res: 30, pull: 22, esc: .15, diff: 2, exp: 90,   price: 300,   size: [18, 30],  w: 30, tags: ['根魚'], likes: ['worm'],             color: '#b5543c', shape: 'round' },
@@ -82,11 +88,16 @@ const FISH = [
   { id: 'b_hiramasa',spot: 'rocks', name: '磯の暴君 荒神', hp: 2700, res: 46, pull: 46, esc: .35, diff: 5, exp: 1600, price: 12000, size: [110, 150], w: 0, tags: ['大物', '回遊'], likes: ['popper', 'jig'], color: '#d6b34a', shape: 'long', boss: true,
     bossText: '岩をも砕く突進力を持つ大型魚。磯の釣り人たちが恐れる存在。' },
 
+  { id: 'platinadai', spot: 'rocks', name: 'プラチナダイ', hp: 6,  res: 0,  pull: 10, esc: .45, diff: 1, exp: 800,  price: 800,   size: [25, 40],  w: 3,  tags: ['警戒'], likes: ['crank'], color: '#c8d0dc', shape: 'round', metal: true,
+    rareText: '白金色の鯛。磯の釣り人たちの間で幻と呼ばれている。' },
+
   // 沖の大渦
   { id: 'shiira',   spot: 'ocean', name: 'シイラ',        hp: 780, res: 40, pull: 36, esc: .35, diff: 3, exp: 200,  price: 800,   size: [80, 130], w: 30, tags: ['回遊'], likes: ['popper', 'minnow'], color: '#7fbf5a', shape: 'long' },
   { id: 'katsuo',   spot: 'ocean', name: 'カツオ',        hp: 900, res: 44, pull: 40, esc: .30, diff: 3, exp: 230,  price: 1000,  size: [50, 80],  w: 30, tags: ['回遊'], likes: ['jig'],              color: '#4d6b8a', shape: 'fat' },
   { id: 'gt',       spot: 'ocean', name: 'ロウニンアジ',  hp: 1260, res: 52, pull: 50, esc: .35, diff: 4, exp: 330,  price: 2000,  size: [80, 130], w: 20, tags: ['大物', '回遊'], likes: ['popper'], color: '#6d7a82', shape: 'round' },
   { id: 'maguro',   spot: 'ocean', name: 'クロマグロ',    hp: 1800, res: 58, pull: 58, esc: .30, diff: 5, exp: 500,  price: 5000,  size: [120, 200], w: 8, tags: ['大物'], likes: ['jig', 'popper'],      color: '#2f3f5c', shape: 'fat' },
+  { id: 'goldfin',  spot: 'ocean', name: 'ゴールドフィン', hp: 8,  res: 0,  pull: 12, esc: .45, diff: 1, exp: 1400, price: 1500,  size: [40, 60],  w: 3,  tags: ['回遊'], likes: ['popper'], color: '#e4b640', shape: 'fat', metal: true,
+    rareText: '黄金のヒレを持つ伝説の魚。一生に一度会えるかどうか。' },
   { id: 'b_kajiki', spot: 'ocean', name: '大渦の王 蒼角', hp: 4800, res: 64, pull: 64, esc: .35, diff: 5, exp: 3000, price: 30000, size: [250, 350], w: 0, tags: ['大物', '回遊'], likes: ['popper', 'jig'], color: '#2f6fb0', shape: 'sword', boss: true,
     bossText: '大渦の中心に棲む、青い角を持つ海の王。' },
 ];
@@ -189,6 +200,7 @@ const GROWTH = {
 const BATTLE = {
   expRate: 2.5,          // 釣り上げた時の経験値倍率（魚データの exp × この値）
   goldRate: 3,           // 釣り上げた時のお金の倍率（魚の値段 × この値）
+  metalCrit: 0.12,       // レア魚に「完璧なアワセ」が出る確率（出れば一撃）
   breakAt: 100,          // テンションがこの値に達するとラインブレイク
   reelTension: 8,        // 「釣る」で上がるテンション
   tensionBonusDiv: 160,  // テンションによるダメージ補正（1 + テンション/この値）

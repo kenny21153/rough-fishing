@@ -3,65 +3,6 @@
 // =============================================================
 'use strict';
 
-// ---------- 魚・釣り人のイラスト（SVG） ----------------------------
-const FISH_SHAPES = {
-  slim:   { rx: 36, ry: 11 },
-  normal: { rx: 38, ry: 15 },
-  fat:    { rx: 38, ry: 20 },
-  round:  { rx: 30, ry: 22 },
-  long:   { rx: 48, ry: 12 },
-  sword:  { rx: 50, ry: 16 },
-};
-
-function shade(hex, amt) {
-  const n = parseInt(hex.slice(1), 16);
-  const r = clamp((n >> 16) + amt, 0, 255), g = clamp(((n >> 8) & 255) + amt, 0, 255), b = clamp((n & 255) + amt, 0, 255);
-  return '#' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);
-}
-
-// 魚は左向き（口が左＝釣り人側）
-function fishSVG(fish) {
-  const s = FISH_SHAPES[fish.shape] || FISH_SHAPES.normal;
-  const c = fish.color, dark = shade(c, -45), light = shade(c, 55);
-  const { rx, ry } = s;
-  let extra = '';
-  if (fish.shape === 'sword') extra += `<path d="M${-rx + 4},-3 L${-rx - 38},0 L${-rx + 4},3 Z" fill="${dark}"/>`;
-  if (fish.id === 'namazu' || fish.id === 'b_namazu') extra += `<path d="M${-rx + 6},2 q-14,6 -20,16 M${-rx + 6},2 q-16,0 -24,4" stroke="${dark}" stroke-width="2" fill="none"/>`;
-  if (fish.id === 'b_iwana') extra += `<path d="M${-rx + 8},4 q-8,10 -4,20 M${-rx + 12},4 q-4,12 2,20" stroke="#fff" stroke-width="2" fill="none" opacity=".9"/>`;
-  return `
-    <g class="fish-body">
-      <path d="M${rx - 6},0 L${rx + 20},${-ry - 4} Q${rx + 12},0 ${rx + 20},${ry + 4} Z" fill="${dark}"/>
-      <path d="M${-rx * 0.2},${-ry + 2} Q${rx * 0.15},${-ry - 14} ${rx * 0.55},${-ry + 3} Z" fill="${dark}"/>
-      <ellipse cx="0" cy="0" rx="${rx}" ry="${ry}" fill="${c}" stroke="${dark}" stroke-width="2"/>
-      <ellipse cx="${-rx * 0.05}" cy="${ry * 0.38}" rx="${rx * 0.78}" ry="${ry * 0.45}" fill="${light}" opacity=".55"/>
-      <path d="M${-rx * 0.15},${ry * 0.2} q10,10 20,2" fill="${dark}" opacity=".7"/>
-      <circle cx="${-rx * 0.62}" cy="${-ry * 0.22}" r="${Math.max(3, ry * 0.22)}" fill="#fff"/>
-      <circle cx="${-rx * 0.66}" cy="${-ry * 0.22}" r="${Math.max(1.6, ry * 0.12)}" fill="#111"/>
-      <path d="M${-rx * 0.4},${-ry * 0.7} q-6,${ry * 0.7} 0,${ry * 1.3}" stroke="${dark}" stroke-width="1.6" fill="none" opacity=".6"/>
-      ${extra}
-    </g>`;
-}
-
-function fishScale(fish) {
-  const avg = (fish.size[0] + fish.size[1]) / 2;
-  const s = 0.75 + Math.log(avg / 15) * 0.32;
-  return clamp(s, 0.7, fish.boss ? 1.6 : 1.45) * (fish.boss ? 1.1 : 1);
-}
-
-const ANGLER_SVG = `
-  <g class="angler">
-    <ellipse cx="0" cy="58" rx="34" ry="10" fill="#4a4035" opacity=".5"/>
-    <rect x="-9" y="22" width="7" height="34" rx="3" fill="#2f3b4a"/>
-    <rect x="2"  y="22" width="7" height="34" rx="3" fill="#2f3b4a"/>
-    <rect x="-13" y="-12" width="26" height="38" rx="9" fill="#d9813b"/>
-    <rect x="-13" y="2" width="26" height="6" fill="#b5652a"/>
-    <circle cx="0" cy="-24" r="12" fill="#f0c9a0"/>
-    <path d="M-16,-28 Q0,-46 16,-28 Z" fill="#3f6e52"/>
-    <rect x="-19" y="-30" width="38" height="5" rx="2" fill="#2f5540"/>
-    <circle cx="5" cy="-24" r="1.8" fill="#222"/>
-    <path d="M10,-4 L26,-14" stroke="#f0c9a0" stroke-width="6" stroke-linecap="round"/>
-  </g>`;
-
 // ---------- バトル本体 ---------------------------------------------
 class Battle {
   constructor(fish, onEnd) {
@@ -77,10 +18,7 @@ class Battle {
     this.over = false;
     this.el = {
       root:   document.getElementById('battle'),
-      svg:    document.getElementById('b-svg'),
-      fishG:  null,
-      line:   null,
-      rod:    null,
+      cv:     document.getElementById('b-cv'),
       msg:    document.getElementById('b-msg'),
       cmd:    document.getElementById('b-cmd'),
       fname:  document.getElementById('b-fname'),
@@ -110,58 +48,140 @@ class Battle {
       await this.say(`水面が大きく盛り上がった……！`);
       await this.say(`<b>${f.name}</b> があらわれた！`);
     } else {
+      if (f.metal) { Sound.sfx('heal'); await this.say(`水の中で何かがキラリと光った……！`); }
       await this.say(`<b>${f.name}</b> がかかった！`);
     }
     this.showCommands();
   }
 
+  // ===== 描画（160x120 のドット絵を画面に拡大して表示） =====
   drawScene() {
     const f = this.fish;
-    const sc = fishScale(f);
-    const shp = FISH_SHAPES[f.shape] || FISH_SHAPES.normal;
-    const fx = Math.min(262, 352 - (shp.rx + 20) * sc);   // 大きい魚が右にはみ出さないよう調整
-    this.el.svg.innerHTML = `
-      <defs>
-        <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--sky1)"/><stop offset="1" stop-color="var(--sky2)"/></linearGradient>
-        <linearGradient id="water" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--w1)"/><stop offset="1" stop-color="var(--w2)"/></linearGradient>
-        <radialGradient id="aura"><stop offset="0" stop-color="#ffd76a" stop-opacity=".55"/><stop offset="1" stop-color="#ffd76a" stop-opacity="0"/></radialGradient>
-      </defs>
-      <rect y="-40" width="360" height="130" fill="url(#sky)"/>
-      <rect y="84" width="360" height="146" fill="url(#water)"/>
-      <path class="wave" d="M0,86 q15,-6 30,0 t30,0 t30,0 t30,0 t30,0 t30,0 t30,0 t30,0 t30,0 t30,0 t30,0 t30,0 t30,0" stroke="#fff" stroke-opacity=".5" fill="none" stroke-width="2"/>
-      <path d="M0,70 L95,74 L120,96 L120,230 L0,230 Z" fill="#7a6a55"/>
-      <path d="M0,70 L95,74 L110,86 L0,84 Z" fill="#94836a"/>
-      <g transform="translate(52,14)">${ANGLER_SVG}</g>
-      <path id="b-rod" d="" stroke="#3b2a1a" stroke-width="3" fill="none" stroke-linecap="round"/>
-      <path id="b-line" d="" stroke="#eef" stroke-width="1.3" fill="none"/>
-      <g transform="translate(${fx},158)">
-        <g id="b-fishwrap" class="fishanim">
-          ${f.boss ? '<circle r="80" fill="url(#aura)" class="aura"/>' : ''}
-          <g id="b-fish" transform="scale(${sc})">${fishSVG(f)}</g>
-        </g>
-      </g>`;
-    this.el.fishG = this.el.svg.querySelector('#b-fish');
-    this.el.fishWrap = this.el.svg.querySelector('#b-fishwrap');
-    this.el.line = this.el.svg.querySelector('#b-line');
-    this.el.rod = this.el.svg.querySelector('#b-rod');
-    this.mouthX = fx - shp.rx * sc;
-    this.drawLine();
+    this.spr = PX.fish(f);
+    this.bgImg = PX.bg(f.spot);
+    const { BW, BH } = PX;
+    this.fx = Math.round(Math.max(56, Math.min(BW - 3 - this.spr.w, 110 - this.spr.w / 2)));
+    this.fy = Math.round(Math.max(PX.SURF - (f.boss ? 14 : 0) + 3, Math.min(BH - 18 - this.spr.h, 80 - this.spr.h / 2)));   // 下のゲージに隠れない位置
+    this.buf = document.createElement('canvas'); this.buf.width = BW; this.buf.height = BH;
+    this.bx = this.buf.getContext('2d');
+    this.fa = null; this.parts = []; this.hideLine = false; this.fishGone = false;
+    const r = PX.rng(7);
+    this.waves = Array.from({ length: 26 }, () => ({ y: PX.SURF + 3 + Math.floor(r() * (BH - PX.SURF - 5)), x: r() * BW, len: 2 + Math.floor(r() * 5), sp: 3 + r() * 6 }));
+    this.sparks = [];
+    this.running = true;
+    this.resize = () => {
+      const cv = this.el.cv, rc = cv.getBoundingClientRect(), dpr = Math.min(3, window.devicePixelRatio || 1);
+      cv.width = Math.max(1, Math.round(rc.width * dpr)); cv.height = Math.max(1, Math.round(rc.height * dpr));
+    };
+    window.addEventListener('resize', this.resize);
+    requestAnimationFrame(() => { this.resize(); this.loop(); });
+  }
+  stop() { this.running = false; window.removeEventListener('resize', this.resize); }
+
+  loop() {
+    if (!this.running) return;
+    this.render(performance.now());
+    requestAnimationFrame(() => this.loop());
   }
 
-  // テンションに応じて竿のしなり・ラインの張りを描く
-  drawLine() {
-    const t = this.tension / BATTLE.breakAt;
-    const hx = 78, hy = 0;               // 手元
-    const tipX = 150 - t * 18, tipY = 2 + t * 34;
-    const cx = 120, cy = -14 + t * 6;
-    this.el.rod.setAttribute('d', `M${hx},${hy + 14} Q${cx},${cy} ${tipX},${tipY}`);
-    const fx = this.mouthX, fy = 158;
-    const sag = (1 - t) * 46;
-    const mx = (tipX + fx) / 2, my = (tipY + fy) / 2 + sag;
-    this.el.line.setAttribute('d', `M${tipX},${tipY} Q${mx},${my} ${fx},${fy}`);
-    const col = t > 0.8 ? '#ff5a4a' : t > 0.55 ? '#ffd24a' : '#eef6ff';
-    this.el.line.setAttribute('stroke', col);
-    this.el.line.setAttribute('stroke-width', 1.2 + t * 1.2);
+  // 魚の位置ずらし（アニメーション）
+  fishOffset(now) {
+    let dx = Math.round(Math.sin(now / 900)), dy = Math.round(Math.sin(now / 520) * 1.5), alpha = 1, white = false;
+    const a = this.fa;
+    if (a) {
+      const p = Math.min(1, (now - a.t0) / a.dur), sn = Math.sin(p * Math.PI);
+      if (p >= 1 && a.type !== 'landed') this.fa = null;
+      switch (a.type) {
+        case 'hit':  dx += p < .2 ? -3 : p < .45 ? 2 : 0; white = p < .6 && Math.floor((now - a.t0) / 60) % 2 === 0; break;
+        case 'tug':  dx += Math.round(sn * 6); break;
+        case 'rage': dx -= Math.round(sn * 16); white = Math.floor((now - a.t0) / 50) % 3 === 0 && p < .5; break;
+        case 'run':  dx += Math.round(sn * 26); dy += Math.round(sn * 4); break;
+        case 'jump': dy -= Math.round(sn * (this.fy - 8)); break;
+        case 'dive': dy += Math.round(sn * 14); alpha = 1 - sn * .65; break;
+        case 'landed': dx -= Math.round(p * (this.fx - 14)); dy -= Math.round(Math.sin(p * Math.PI * .8) * (this.fy - 4)) + Math.round(p * 10); alpha = p > .85 ? 1 - (p - .85) / .15 : 1; if (p >= 1) this.fishGone = true; break;
+      }
+    }
+    return { dx, dy, alpha, white };
+  }
+
+  splash(x, y, n = 14) {
+    for (let i = 0; i < n; i++) this.parts.push({ x, y, vx: (Math.random() - .5) * 2.4, vy: -1 - Math.random() * 2.4, life: 30 + Math.random() * 20 });
+  }
+
+  render(now) {
+    const b = this.bx, { BW, BH, SURF } = PX, f = this.fish;
+    b.imageSmoothingEnabled = false;
+    b.drawImage(this.bgImg, 0, 0);
+    // 波のきらめき
+    b.fillStyle = 'rgba(255,255,255,.55)';
+    for (const w of this.waves) {
+      const x = Math.floor((w.x + now / 1000 * w.sp) % (BW + 10)) - 5;
+      if (x > 50 || w.y < 60) b.fillRect(x, w.y, w.len, 1);
+    }
+    // 魚
+    const o = this.fishOffset(now);
+    const X = this.fx + o.dx, Y = this.fy + o.dy;
+    if (!this.fishGone) {
+      if (f.boss) {   // ヌシのオーラ
+        const k = (Math.sin(now / 260) + 1) / 2;
+        b.save(); b.globalAlpha = .25 + k * .35;
+        for (const [ax, ay] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) b.drawImage(this.spr.white, X + ax, Y + ay);
+        b.restore();
+      }
+      b.save(); b.globalAlpha = o.alpha;
+      b.drawImage(o.white ? this.spr.white : this.spr.img, X, Y);
+      b.restore();
+      // 水中にいる部分には水面の線をかぶせる
+      if (Y < SURF && Y + this.spr.h > SURF) { b.fillStyle = 'rgba(255,255,255,.7)'; b.fillRect(X - 2, SURF, this.spr.w + 4, 1); }
+      if (f.metal && Math.random() < .08) this.sparks.push({ x: X + Math.random() * this.spr.w, y: Y + Math.random() * this.spr.h, t: now });
+    }
+    // キラキラ（レア魚）
+    this.sparks = this.sparks.filter(s => now - s.t < 400);
+    for (const s of this.sparks) {
+      const r = Math.round((1 - Math.abs((now - s.t) / 200 - 1)) * 3);
+      b.fillStyle = '#ffffff';
+      b.fillRect(Math.round(s.x) - r, Math.round(s.y), r * 2 + 1, 1); b.fillRect(Math.round(s.x), Math.round(s.y) - r, 1, r * 2 + 1);
+    }
+    // 釣り人
+    const AX = 10, AY = 32;
+    b.drawImage(PX.angler, AX, AY);
+    // 竿（テンションでしなる）
+    const t = Math.min(1, this.tension / BATTLE.breakAt);
+    const hx = AX + 15, hy = AY + 12;
+    const tipX = Math.round(64 - t * 8), tipY = Math.round(14 + t * 18);
+    const cxr = 46, cyr = 12 + t * 2;
+    let lx = hx, ly = hy;
+    for (let i = 0; i <= 40; i++) {
+      const u = i / 40, x = (1 - u) ** 2 * hx + 2 * (1 - u) * u * cxr + u * u * tipX, y = (1 - u) ** 2 * hy + 2 * (1 - u) * u * cyr + u * u * tipY;
+      b.fillStyle = u < .3 ? '#2a1a0c' : '#5a3a1a'; b.fillRect(Math.round(x), Math.round(y), 1, 1);
+      if (u < .25) b.fillRect(Math.round(x), Math.round(y) + 1, 1, 1);
+      lx = x; ly = y;
+    }
+    // 糸
+    if (!this.hideLine && !this.fishGone) {
+      const mx = X + this.spr.mouthX, my = Y + this.spr.mouthY;
+      const sag = (1 - t) * 20;
+      const qx = (tipX + mx) / 2, qy = (tipY + my) / 2 + sag;
+      b.fillStyle = t > .8 ? '#ff5a4a' : t > .55 ? '#ffd24a' : '#f4faff';
+      const n = Math.ceil(Math.hypot(mx - tipX, my - tipY) * 1.4);
+      for (let i = 0; i <= n; i++) {
+        const u = i / n, x = (1 - u) ** 2 * tipX + 2 * (1 - u) * u * qx + u * u * mx, y = (1 - u) ** 2 * tipY + 2 * (1 - u) * u * qy + u * u * my;
+        b.fillRect(Math.round(x), Math.round(y), 1, 1);
+      }
+    }
+    // しぶき
+    this.parts = this.parts.filter(p => p.life > 0);
+    for (const p of this.parts) {
+      p.x += p.vx; p.y += p.vy; p.vy += .12; p.life--;
+      b.fillStyle = p.life > 15 ? '#ffffff' : '#a8d8f8';
+      b.fillRect(Math.round(p.x), Math.round(p.y), 1, 1);
+    }
+    // 画面へ拡大
+    const cv = this.el.cv, c = cv.getContext('2d');
+    c.imageSmoothingEnabled = false;
+    const sc = Math.max(cv.width / BW, cv.height / BH);
+    const dw = Math.round(BW * sc), dh = Math.round(BH * sc);
+    c.drawImage(this.buf, Math.round((cv.width - dw) / 2), Math.round((cv.height - dh) / 2), dw, dh);
   }
 
   refresh() {
@@ -177,7 +197,6 @@ class Battle {
       <div class="st-row"><span class="st-lv">Lv ${G.lv}</span><span class="st-lure">${LURE_TYPES[s.lureType]}</span></div>
       <div class="st-row"><span class="st-k">スタミナ</span><div class="bar"><div class="bar-in hp ${G.hp / s.maxHp < .3 ? 'low' : ''}" style="width:${G.hp / s.maxHp * 100}%"></div></div><span class="st-v">${G.hp}</span></div>
       <div class="st-row"><span class="st-k">集中力</span><div class="bar"><div class="bar-in mp" style="width:${G.mp / s.maxMp * 100}%"></div></div><span class="st-v">${G.mp}</span></div>`;
-    this.drawLine();
   }
 
   // メッセージ表示（タップで早送り）
@@ -185,7 +204,7 @@ class Battle {
     const p = document.createElement('p');
     p.innerHTML = html;
     this.el.msg.appendChild(p);
-    while (this.el.msg.children.length > 4) this.el.msg.removeChild(this.el.msg.firstChild);
+    while (this.el.msg.children.length > 3) this.el.msg.removeChild(this.el.msg.firstChild);
     this.el.msg.scrollTop = this.el.msg.scrollHeight;
     return new Promise(res => {
       const timer = setTimeout(done, wait * (Settings.fast ? 0.5 : 1));
@@ -196,7 +215,15 @@ class Battle {
   skip() { if (this.skipWait) { const f = this.skipWait; this.skipWait = null; f(); } }
 
   anim(target, cls, ms = 450) {
-    const el = target === 'fish' ? this.el.fishWrap : target === 'scene' ? this.el.svg : this.el.root;
+    if (target === 'fish') {
+      this.fa = { type: cls, t0: performance.now(), dur: ms };
+      const mx = this.fx + this.spr.w / 2, sy = PX.SURF;
+      if (cls === 'jump') { this.splash(mx, sy, 18); setTimeout(() => this.splash(mx, sy, 14), ms * .85); }
+      if (cls === 'landed') this.splash(mx, sy, 22);
+      if (cls === 'run') this.splash(this.fx + this.spr.w, this.fy, 6);
+      return;
+    }
+    const el = target === 'scene' ? this.el.cv : this.el.root;
     if (!el) return;
     el.classList.remove(cls);
     void el.getBoundingClientRect();
@@ -359,9 +386,17 @@ class Battle {
       if (lureLike) dmg *= BATTLE.lureLikeBonus;
       if (skillGood) dmg *= BATTLE.skillGoodBonus;
       dmg *= 1 + this.tension / BATTLE.tensionBonusDiv;
-      const crit = Math.random() < 0.06;
+      const crit = Math.random() < (f.metal ? BATTLE.metalCrit : 0.06);
       if (crit) dmg *= 1.8;
       dmg = Math.max(1, Math.round(dmg));
+      // レア魚：会心なら一撃、それ以外は 0〜1 しか通らない
+      if (f.metal) dmg = crit ? this.hp : (Math.random() < .55 ? 1 : 0);
+      if (f.metal && dmg === 0) {
+        this.tension = clamp(this.tension + sk.ten / 2, 0, 999);
+        this.anim('fish', 'tug'); this.popup('0', 'miss'); Sound.sfx('miss'); this.refresh();
+        await this.say(`${f.name}の鱗にはじかれた！`);
+        continue;
+      }
 
       this.tension = clamp(this.tension + sk.ten, 0, 999);
       this.hp = Math.max(0, this.hp - dmg);
@@ -402,7 +437,14 @@ class Battle {
 
   async fishTurn() {
     const f = this.fish, s = stats();
-    const act = this.pickFishAction();
+    // レア魚：毎ターン高い確率で逃げる
+    if (f.metal && Math.random() < f.esc * (this.buff.hook ? .7 : 1)) {
+      this.anim('fish', 'run', 500);
+      Sound.stopMusic(); Sound.sfx('escape');
+      await this.say(`${f.name}は すばやく泳ぎ去った！`);
+      return this.finish('escape');
+    }
+    const act = f.metal ? (Math.random() < .5 ? 'rest' : 'pull') : this.pickFishAction();
     this.buff.calm = false;
     const ratio = clamp(f.pull / s.lb, 0.3, 2.5);
     const stamina = mult => Math.max(1, Math.round(f.pull * mult * rand(0.8, 1.2) - s.def));
@@ -499,7 +541,7 @@ class Battle {
     this.anim('fish', 'landed', 900);
     Sound.stopMusic(); Sound.sfx('splash');
     setTimeout(() => Sound.sfx('fanfare'), 350);
-    this.el.line.style.opacity = 0;
+    this.hideLine = true;
     await this.say(`<b>${f.name}</b> を釣り上げた！`, 700);
     const prev = G.dex[f.id];
     const isNew = !prev;
@@ -564,7 +606,7 @@ class Battle {
     const c = this.el.cmd;
     c.className = 'b-cmd grid';
     c.innerHTML = `<button class="main wide" data-next>つづける</button>`;
-    c.onclick = e => { if (e.target.closest('[data-next]')) this.onEnd(result, this); };
+    c.onclick = e => { if (e.target.closest('[data-next]')) { this.stop(); this.onEnd(result, this); } };
     this.busy = false;
     return true;
   }

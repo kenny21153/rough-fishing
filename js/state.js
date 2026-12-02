@@ -122,14 +122,15 @@ function fishPrice(fish, size) {
 }
 
 // 釣り場の魚・ヌシ挑戦条件
-function spotFish(spotId) { return FISH.filter(f => f.spot === spotId && !f.boss); }
+// 図鑑・ヌシ条件の対象（レア魚は含めない）
+function spotFish(spotId) { return FISH.filter(f => f.spot === spotId && !f.boss && !f.metal); }
 function spotBoss(spotId) { return FISH.find(f => f.spot === spotId && f.boss); }
 function bossReady(spotId) {
   return spotFish(spotId).every(f => G.dex[f.id]);
 }
 
 function pickFish(spotId) {
-  const list = spotFish(spotId);
+  const list = FISH.filter(f => f.spot === spotId && !f.boss);   // レア魚も出る
   const total = list.reduce((s, f) => s + f.w, 0);
   let r = Math.random() * total;
   for (const f of list) { r -= f.w; if (r <= 0) return f; }

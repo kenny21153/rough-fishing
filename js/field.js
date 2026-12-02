@@ -64,7 +64,8 @@ const Field = (() => {
     W = Math.max(1, Math.floor(r.width)); H = Math.max(1, Math.floor(r.height));
     cv.width = W * dpr; cv.height = H * dpr;
     cv.style.width = W + 'px'; cv.style.height = H + 'px';
-    tile = Math.ceil(W > H ? H / 9 : Math.max(W / VIEW_TILES, H / 17));   // 横持ちは高さ基準
+    const cssTile = W > H ? H / 9 : Math.max(W / VIEW_TILES, H / 17);   // 横持ちは高さ基準
+    tile = 16 * Math.max(1, Math.round(cssTile * dpr / 16));           // デバイスピクセルで16の倍数
   }
 
   function updateHud() {
@@ -218,203 +219,124 @@ const Field = (() => {
   }
   const wait = ms => new Promise(r => setTimeout(r, ms));
 
-  // ---------- 描画 ----------
+  // ---------- 描画（ドット絵。1ドット = k デバイスピクセルの整数倍） ----------
   const hash = (x, y) => (((x * 73856093) ^ (y * 19349663)) >>> 0) % 997;
   function draw(now) {
-    cx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const g = grid(), MW = g[0].length, MH = g.length, s = tile;
+    cx.setTransform(1, 0, 0, 1, 0, 0);
+    cx.imageSmoothingEnabled = false;
+    const g = grid(), MW = g[0].length, MH = g.length, s = tile, k = tile / 16;
+    const DW = cv.width, DH = cv.height;
     let px = P.x, py = P.y;
     if (P.moving) {
-      const k = Math.min(1, (now - P.t0) / STEP_MS);
-      px = P.fx + (P.x - P.fx) * k; py = P.fy + (P.y - P.fy) * k;
+      const t = Math.min(1, (now - P.t0) / STEP_MS);
+      px = P.fx + (P.x - P.fx) * t; py = P.fy + (P.y - P.fy) * t;
     }
-    // カメラ（プレイヤー中心、マップ端で止める）
-    let camX = px * s + s / 2 - W / 2, camY = py * s + s / 2 - H / 2;
-    camX = clamp(camX, 0, Math.max(0, MW * s - W)); camY = clamp(camY, 0, Math.max(0, MH * s - H));
-    cx.fillStyle = '#1d4f86'; cx.fillRect(0, 0, W, H);
+    // カメラ（ドット単位にそろえて、にじまないようにする）
+    let camX = px * s + s / 2 - DW / 2, camY = py * s + s / 2 - DH / 2;
+    camX = Math.round(clamp(camX, 0, Math.max(0, MW * s - DW)) / k) * k;
+    camY = Math.round(clamp(camY, 0, Math.max(0, MH * s - DH)) / k) * k;
+    cx.fillStyle = '#23569e'; cx.fillRect(0, 0, DW, DH);
     const x0 = Math.floor(camX / s), y0 = Math.floor(camY / s);
-    const x1 = Math.min(MW - 1, x0 + Math.ceil(W / s) + 1), y1 = Math.min(MH - 1, y0 + Math.ceil(H / s) + 1);
+    const x1 = Math.min(MW - 1, x0 + Math.ceil(DW / s) + 1), y1 = Math.min(MH - 1, y0 + Math.ceil(DH / s) + 1);
+    const wf = Math.floor(now / 600) % 2;
     for (let y = Math.max(0, y0); y <= y1; y++) for (let x = Math.max(0, x0); x <= x1; x++)
-      drawTile(g, x, y, Math.round(x * s - camX), Math.round(y * s - camY), s, now);
+      drawTile(g, x, y, x * s - camX, y * s - camY, s, k, wf);
     // 看板（建物名）
-    for (const d of DOORS) if (d.map === G.pos.map) {
-      const sx = d.x * s - camX + s / 2, sy = (d.y - 2) * s - camY + s * 0.55;
-      cx.font = `bold ${Math.round(s * 0.36)}px sans-serif`; cx.textAlign = 'center'; cx.textBaseline = 'middle';
-      const w = cx.measureText(d.name).width + s * 0.3;
-      cx.fillStyle = 'rgba(40,24,10,.85)'; roundRect(sx - w / 2, sy - s * 0.24, w, s * 0.48, s * 0.1); cx.fill();
-      cx.fillStyle = '#ffe9b0'; cx.fillText(d.name, sx, sy + 1);
-    }
+    for (const d of DOORS) if (d.map === G.pos.map) drawSign(d.name, d.x * s - camX + s / 2, (d.y - 2) * s - camY + s * .5, k);
     // ヌシの影
-    for (const b of bossesHere()) drawBoss(b.x * s - camX, b.y * s - camY, s, now);
-    // 人
-    const people = npcsHere().map(n => ({ y: n.y, f: () => drawPerson(n.x * s - camX, n.y * s - camY, s, n.dir || 'down', 0, n.look) }));
-    people.push({ y: py, f: () => drawPerson(px * s - camX, py * s - camY, s, P.dir, P.moving ? P.frame : 0, 'hero') });
-    people.sort((a, b) => a.y - b.y).forEach(p => p.f());
-    if (bobber) drawBobber(bobber.x * s - camX, bobber.y * s - camY, s, now);
-    if (balloon) drawBalloon(px * s - camX, py * s - camY, s);
+    for (const b of bossesHere()) drawBoss(b.x * s - camX, b.y * s - camY, s, k, now);
+    // 人（奥から順に）
+    const ppl = npcsHere().map(n => ({ y: n.y, f: () => drawPerson(n.x * s - camX, n.y * s - camY, s, k, n.dir || 'down', 0, n.look, n.gate) }));
+    const step = P.moving ? (Math.floor((now - P.t0) / (STEP_MS / 2)) + P.frame) % 2 : 0;
+    ppl.push({ y: py, f: () => drawPerson(Math.round(px * s - camX), Math.round(py * s - camY), s, k, P.dir, step, 'hero') });
+    ppl.sort((a, b) => a.y - b.y).forEach(p => p.f());
+    if (bobber) drawBobber(bobber.x * s - camX, bobber.y * s - camY, s, k, now);
+    if (balloon) cx.drawImage(PX.misc.balloon, Math.round(px * s - camX + s / 2 - 5 * k), Math.round(py * s - camY - 12 * k), 10 * k, 12 * k);
   }
 
-  function roundRect(x, y, w, h, r) {
-    cx.beginPath(); cx.moveTo(x + r, y); cx.arcTo(x + w, y, x + w, y + h, r); cx.arcTo(x + w, y + h, x, y + h, r);
-    cx.arcTo(x, y + h, x, y, r); cx.arcTo(x, y, x + w, y, r); cx.closePath();
-  }
-  const fill = (c, x, y, w, h) => { cx.fillStyle = c; cx.fillRect(x, y, w, h); };
-  function grass(x, y, s, gx, gy) {
-    fill('#6cb85a', x, y, s, s);
-    const h = hash(gx, gy);
-    cx.fillStyle = '#5aa64a';
-    cx.fillRect(x + (h % 7) / 8 * s, y + ((h >> 3) % 7) / 8 * s, s * 0.08, s * 0.16);
-    cx.fillRect(x + ((h >> 2) % 7) / 8 * s, y + ((h >> 5) % 7) / 8 * s, s * 0.08, s * 0.14);
-  }
-  function drawTile(g, gx, gy, x, y, s, now) {
-    const t = g[gy][gx];
-    const isW = c => WATER.has(c);
-    if (t === '.' || t === 'T' || t === ',' || t === 'M') grass(x, y, s, gx, gy);
-    if (t === ',') {
-      const h = hash(gx, gy);
-      [['#ffe36b', .25, .3], ['#ff8fb0', .65, .55], ['#fff', .4, .75]].forEach(([c, a, b], i) => {
-        cx.fillStyle = c; cx.beginPath(); cx.arc(x + a * s + (h % 3) * 2, y + b * s, s * 0.07, 0, 7); cx.fill();
-      });
-    }
-    if (t === 'T') {
-      fill('#6b4a2a', x + s * 0.42, y + s * 0.6, s * 0.16, s * 0.32);
-      cx.fillStyle = '#2f7d3a'; cx.beginPath(); cx.arc(x + s / 2, y + s * 0.42, s * 0.38, 0, 7); cx.fill();
-      cx.fillStyle = '#3f9a48'; cx.beginPath(); cx.arc(x + s * 0.42, y + s * 0.34, s * 0.22, 0, 7); cx.fill();
-    }
-    if (t === 'M') {
-      cx.fillStyle = '#8a7a66'; cx.beginPath(); cx.moveTo(x - s * 0.05, y + s); cx.lineTo(x + s / 2, y + s * 0.05); cx.lineTo(x + s * 1.05, y + s); cx.fill();
-      cx.fillStyle = '#6f604f'; cx.beginPath(); cx.moveTo(x + s / 2, y + s * 0.05); cx.lineTo(x + s * 1.05, y + s); cx.lineTo(x + s * 0.55, y + s); cx.fill();
-      cx.fillStyle = '#f2f2ee'; cx.beginPath(); cx.moveTo(x + s * 0.33, y + s * 0.3); cx.lineTo(x + s / 2, y + s * 0.05); cx.lineTo(x + s * 0.67, y + s * 0.3); cx.fill();
-    }
-    if (t === 's' || t === 'r') {
-      fill('#e8d49a', x, y, s, s);
-      const h = hash(gx, gy); cx.fillStyle = '#d6bf82';
-      cx.fillRect(x + (h % 5) / 6 * s, y + ((h >> 3) % 5) / 6 * s, s * 0.08, s * 0.08);
-    }
-    if (t === 'r') {
-      cx.fillStyle = '#7d828a'; cx.beginPath(); cx.ellipse(x + s / 2, y + s * 0.6, s * 0.4, s * 0.32, 0, 0, 7); cx.fill();
-      cx.fillStyle = '#a3a8ae'; cx.beginPath(); cx.ellipse(x + s * 0.42, y + s * 0.52, s * 0.2, s * 0.14, 0, 0, 7); cx.fill();
-    }
-    if (t === '=' || t === 'D') fill('#d2b27a', x, y, s, s);
-    if (isW(t) || t === 'b' || t === 'k') {
-      const deep = t === 'w';
-      fill(deep ? '#2a64a8' : '#4a9ad6', x, y, s, s);
-      const ph = now / 700 + gx * 0.9 + gy * 1.7;
-      cx.fillStyle = 'rgba(255,255,255,.35)';
-      cx.fillRect(x + s * (0.15 + 0.1 * Math.sin(ph)), y + s * 0.3, s * 0.3, s * 0.05);
-      cx.fillRect(x + s * (0.55 + 0.1 * Math.cos(ph)), y + s * 0.68, s * 0.28, s * 0.05);
-      if (isW(t)) {   // 岸の白い縁
-        const land = (ax, ay) => { const c = (g[ay] && g[ay][ax]); return c && !isW(c) && c !== 'b' && c !== 'k'; };
-        cx.fillStyle = 'rgba(255,255,255,.55)';
-        const e = s * 0.08;
-        if (land(gx, gy - 1)) cx.fillRect(x, y, s, e);
-        if (land(gx, gy + 1)) cx.fillRect(x, y + s - e, s, e);
-        if (land(gx - 1, gy)) cx.fillRect(x, y, e, s);
-        if (land(gx + 1, gy)) cx.fillRect(x + s - e, y, e, s);
+  const isWater = c => WATER.has(c);
+  const isLand = c => c && !isWater(c) && c !== 'b' && c !== 'k';
+  function drawTile(g, gx, gy, x, y, s, k, wf) {
+    const t = g[gy][gx], T = PX.T, h = hash(gx, gy);
+    const put = img => cx.drawImage(img, x, y, s, s);
+    const ground = () => put(T['grass' + (h % 4)]);
+    switch (t) {
+      case '.': ground(); break;
+      case ',': put(T['flower' + (h % 4)]); break;
+      case 'T': ground(); put(T.tree); break;
+      case 'M': ground(); put(T.mount); break;
+      case 's': put(T['sand' + (h % 3)]); break;
+      case 'r': put(T['sand' + (h % 3)]); put(T.rock); break;
+      case '=': put(T['path' + (h % 3)]); break;
+      case 'D': put(T.door); break;
+      case 'H': put(gx % 2 ? T.wallWin : T.wall); break;
+      case 'R': { const up = g[gy - 1] && g[gy - 1][gx] === 'R', dn = g[gy + 1] && g[gy + 1][gx] === 'R'; put(!up ? T.roofTop : !dn ? T.roofEave : T.roofMid); break; }
+      case '~': case 'w': case 'b': case 'k': {
+        const deep = t === 'w' || (t === 'k' && g[gy] && (g[gy][gx - 1] === 'w' || g[gy][gx + 1] === 'w'));
+        put(T[(deep ? 'deep' : 'water') + ((wf + (gx + gy)) % 2)]);
+        if (t === '~' || t === 'w') {   // 岸辺の泡
+          cx.fillStyle = '#dff2ff';
+          const e = k, nb = (ax, ay) => isLand(g[ay] && g[ay][ax]);
+          if (nb(gx, gy - 1)) { cx.fillRect(x, y, s, e); for (let i = 0; i < 16; i += 3) cx.fillRect(x + ((i + wf) % 16) * k, y + e, k, k); }
+          if (nb(gx, gy + 1)) cx.fillRect(x, y + s - e, s, e);
+          if (nb(gx - 1, gy)) { cx.fillRect(x, y, e, s); for (let i = 0; i < 16; i += 3) cx.fillRect(x + e, y + ((i + wf) % 16) * k, k, k); }
+          if (nb(gx + 1, gy)) cx.fillRect(x + s - e, y, e, s);
+        }
+        if (t === 'b') put(T.bridge);
+        if (t === 'k') put(T.pier);
+        break;
       }
-    }
-    if (t === 'b' || t === 'k') {
-      fill('#a87a48', x + (t === 'k' ? s * 0.12 : 0), y, t === 'k' ? s * 0.76 : s, s);
-      cx.fillStyle = '#7d5a33';
-      for (let i = 1; i < 4; i++) cx.fillRect(x + (t === 'k' ? s * 0.12 : 0), y + i * s / 4, t === 'k' ? s * 0.76 : s, s * 0.04);
-    }
-    if (t === 'R') {
-      const top = g[gy - 1] && g[gy - 1][gx] === 'R';
-      fill(top ? '#b94a3a' : '#c95a44', x, y, s, s);
-      cx.fillStyle = 'rgba(0,0,0,.15)';
-      for (let i = 0; i < 3; i++) cx.fillRect(x, y + i * s / 3, s, s * 0.05);
-      if (!top) fill('#8a3328', x, y, s, s * 0.08);
-    }
-    if (t === 'H') {
-      fill('#efe2c4', x, y, s, s);
-      fill('#8ab8d8', x + s * 0.3, y + s * 0.25, s * 0.4, s * 0.35);
-      fill('#6b4a2a', x + s * 0.48, y + s * 0.25, s * 0.04, s * 0.35);
-    }
-    if (t === 'D') {
-      fill('#efe2c4', x, y, s, s * 0.15);
-      fill('#7a4a24', x + s * 0.2, y + s * 0.1, s * 0.6, s * 0.9);
-      cx.fillStyle = '#ffd36b'; cx.beginPath(); cx.arc(x + s * 0.68, y + s * 0.58, s * 0.05, 0, 7); cx.fill();
+      default: ground();
     }
   }
 
-  const LOOKS = {
-    hero:    { hat: '#3f6e52', body: '#e0803a', skin: '#f2c9a0', leg: '#2f3b4a', rod: true },
-    elder:   { hat: null, hair: '#e8e8e8', body: '#6a5a8a', skin: '#efc49a', leg: '#4a3f5a' },
-    girl:    { hat: null, hair: '#7a3e1a', body: '#e86a8a', skin: '#f6d0ab', leg: '#e86a8a' },
-    boy:     { hat: '#3f6fc8', body: '#f0c040', skin: '#f2c9a0', leg: '#3a4a6a' },
-    woman:   { hat: null, hair: '#3a2a1a', body: '#5aa07a', skin: '#f2c9a0', leg: '#5aa07a' },
-    guard:   { hat: '#6a6f78', body: '#4a5a8a', skin: '#e8b88a', leg: '#2f3448', spear: true },
-    captain: { hat: '#f4f4f4', body: '#1f3a6a', skin: '#e8b88a', leg: '#1f2a44', beard: true },
-  };
-  function drawPerson(x, y, s, dir, frame, look) {
-    const L = LOOKS[look] || LOOKS.boy;
-    const c = x + s / 2;
-    cx.fillStyle = 'rgba(0,0,0,.2)'; cx.beginPath(); cx.ellipse(c, y + s * 0.92, s * 0.28, s * 0.08, 0, 0, 7); cx.fill();
-    // 脚
-    const lo = frame ? s * 0.06 : 0;
-    fill(L.leg, c - s * 0.16, y + s * 0.66 - lo, s * 0.12, s * 0.26);
-    fill(L.leg, c + s * 0.04, y + s * 0.66 + lo - (frame ? s * 0.06 : 0), s * 0.12, s * 0.26);
-    // 胴
-    cx.fillStyle = L.body; roundRect(c - s * 0.22, y + s * 0.38, s * 0.44, s * 0.34, s * 0.08); cx.fill();
-    // 頭
-    cx.fillStyle = L.skin; cx.beginPath(); cx.arc(c, y + s * 0.27, s * 0.17, 0, 7); cx.fill();
-    if (L.hair) { cx.fillStyle = L.hair; cx.beginPath(); cx.arc(c, y + s * 0.23, s * 0.17, Math.PI, 0); cx.fill(); }
-    if (L.hat) {
-      cx.fillStyle = L.hat; cx.beginPath(); cx.arc(c, y + s * 0.22, s * 0.16, Math.PI, 0); cx.fill();
-      const bx = dir === 'left' ? -s * 0.12 : dir === 'right' ? s * 0.12 : 0;
-      fill(L.hat, c - s * 0.22 + bx, y + s * 0.2, s * 0.44, s * 0.05);
-    }
-    if (L.beard && dir !== 'up') { cx.fillStyle = '#ddd'; cx.beginPath(); cx.arc(c, y + s * 0.36, s * 0.1, 0, Math.PI); cx.fill(); }
-    // 目
-    if (dir !== 'up') {
-      cx.fillStyle = '#222';
-      const ex = dir === 'left' ? -s * 0.07 : dir === 'right' ? s * 0.07 : 0;
-      if (dir === 'down') { cx.fillRect(c - s * 0.08, y + s * 0.27, s * 0.04, s * 0.05); cx.fillRect(c + s * 0.04, y + s * 0.27, s * 0.04, s * 0.05); }
-      else cx.fillRect(c + ex - s * 0.02, y + s * 0.27, s * 0.04, s * 0.05);
-    }
-    // 竿・槍
-    if (L.rod) {
-      cx.strokeStyle = '#4a3420'; cx.lineWidth = Math.max(1.5, s * 0.04); cx.beginPath();
-      const side = dir === 'left' ? -1 : 1;
-      cx.moveTo(c + side * s * 0.2, y + s * 0.55); cx.lineTo(c + side * s * 0.45, y - s * 0.05); cx.stroke();
-    }
-    if (L.spear) {
-      cx.strokeStyle = '#6b4a2a'; cx.lineWidth = Math.max(1.5, s * 0.05); cx.beginPath();
-      cx.moveTo(c + s * 0.3, y + s * 0.85); cx.lineTo(c + s * 0.3, y + s * 0.02); cx.stroke();
-      cx.fillStyle = '#c8ccd2'; cx.beginPath(); cx.moveTo(c + s * 0.24, y + s * 0.08); cx.lineTo(c + s * 0.3, y - s * 0.1); cx.lineTo(c + s * 0.36, y + s * 0.08); cx.fill();
+  function drawSign(text, cxp, cyp, k) {
+    const fs = 7 * k;
+    cx.font = `${fs}px "DotGothic16", "Hiragino Sans", sans-serif`;
+    cx.textAlign = 'center'; cx.textBaseline = 'middle';
+    const w = Math.ceil((cx.measureText(text).width + 6 * k) / k) * k, h = 10 * k;
+    const x = Math.round((cxp - w / 2) / k) * k, y = Math.round((cyp - h / 2) / k) * k;
+    cx.fillStyle = '#2a1608'; cx.fillRect(x - k, y - k, w + 2 * k, h + 2 * k);
+    cx.fillStyle = '#7a4a22'; cx.fillRect(x, y, w, h);
+    cx.fillStyle = '#a8703a'; cx.fillRect(x, y, w, k);
+    cx.fillStyle = '#4e2c10'; cx.fillRect(x, y + h - k, w, k);
+    cx.fillStyle = '#fff0c8'; cx.fillText(text, x + w / 2, y + h / 2 + k * .5);
+  }
+
+  function drawPerson(x, y, s, k, dir, frame, look, gate) {
+    const set = PX.people[look] || PX.people.boy;
+    const img = set[dir + frame] || set.down0;
+    cx.fillStyle = 'rgba(0,0,0,.22)';
+    cx.fillRect(x + 4 * k, y + 14 * k, 8 * k, 2 * k);
+    cx.drawImage(img, x, y - k, s, s);
+    if (gate) {   // 番人の槍
+      cx.fillStyle = '#5a3a1a'; cx.fillRect(x + 13 * k, y + 1 * k, k, 14 * k);
+      cx.fillStyle = '#d0d4da'; cx.fillRect(x + 12 * k, y, 3 * k, k); cx.fillRect(x + 13 * k, y - 2 * k, k, 2 * k);
     }
   }
-  function drawBoss(x, y, s, now) {
-    const b = Math.sin(now / 400) * s * 0.05;
-    cx.save(); cx.globalAlpha = 0.75;
-    cx.fillStyle = '#10243a';
-    cx.beginPath(); cx.ellipse(x + s / 2, y + s / 2 + b, s * 0.62, s * 0.3, 0, 0, 7); cx.fill();
-    cx.beginPath(); cx.moveTo(x + s * 1.05, y + s / 2 + b); cx.lineTo(x + s * 1.35, y + s * 0.25 + b); cx.lineTo(x + s * 1.35, y + s * 0.75 + b); cx.fill();
+  function drawBoss(x, y, s, k, now) {
+    const b = Math.round(Math.sin(now / 400) * 1) * k;
+    cx.save(); cx.globalAlpha = .7;
+    cx.drawImage(PX.misc.shadow, x - 2 * k, y + 4 * k + b, 16 * k * 1.25, 7 * k * 1.25);
     cx.restore();
-    cx.fillStyle = 'rgba(255,255,255,.7)';
+    cx.fillStyle = '#ffffff';
     for (let i = 0; i < 3; i++) {
       const p = ((now / 900 + i / 3) % 1);
-      cx.beginPath(); cx.arc(x + s * (0.3 + i * 0.15), y + s * (0.3 - p * 0.4), s * 0.05 * (1 - p), 0, 7); cx.fill();
+      const sz = p < .6 ? k : 0;
+      if (sz) cx.fillRect(x + (4 + i * 4) * k, y + Math.round((6 - p * 8)) * k, sz, sz);
     }
   }
-  function drawBobber(x, y, s, now) {
-    const t = (now - bobber.t) / 520;
-    const k = Math.min(1, t);
-    const dip = bobber.bite ? Math.abs(Math.sin(now / 60)) * s * 0.12 : Math.sin(now / 300) * s * 0.03;
-    const bx = x + s / 2, by = y + s / 2 - (1 - k) * s * 0.8 + dip;
-    if (k >= 1) {
-      cx.strokeStyle = 'rgba(255,255,255,.7)'; cx.lineWidth = 1.5;
-      const r = ((now / 600) % 1) * s * 0.4 + s * 0.1;
-      cx.beginPath(); cx.ellipse(x + s / 2, y + s * 0.58, r, r * 0.4, 0, 0, 7); cx.stroke();
+  function drawBobber(x, y, s, k, now) {
+    const t = Math.min(1, (now - bobber.t) / 520);
+    const dip = bobber.bite ? (Math.floor(now / 90) % 2) * 2 * k : (Math.floor(now / 400) % 2) * k;
+    const bx = x + 6 * k, by = y + 6 * k - Math.round((1 - t) * 10) * k + dip;
+    if (t >= 1) {
+      cx.fillStyle = 'rgba(255,255,255,.8)';
+      const r = (Math.floor(now / 150) % 4) + 2;
+      cx.fillRect(x + (8 - r) * k, y + 10 * k, k, k); cx.fillRect(x + (8 + r) * k, y + 10 * k, k, k);
+      cx.fillRect(x + 8 * k - r * k, y + 10 * k, r * 2 * k, k);
     }
-    cx.fillStyle = '#fff'; cx.beginPath(); cx.arc(bx, by, s * 0.1, 0, Math.PI); cx.fill();
-    cx.fillStyle = '#e84a3a'; cx.beginPath(); cx.arc(bx, by, s * 0.1, Math.PI, 0); cx.fill();
-  }
-  function drawBalloon(x, y, s) {
-    const bx = x + s / 2, by = y - s * 0.35;
-    cx.fillStyle = '#fff'; roundRect(bx - s * 0.2, by - s * 0.25, s * 0.4, s * 0.42, s * 0.1); cx.fill();
-    cx.fillStyle = '#e8402a'; cx.font = `900 ${Math.round(s * 0.36)}px sans-serif`; cx.textAlign = 'center'; cx.textBaseline = 'middle';
-    cx.fillText('!', bx, by - s * 0.03);
+    cx.drawImage(PX.misc.bobber, bx, by, 4 * k, 4 * k);
   }
 
   // ---------- 入力 ----------

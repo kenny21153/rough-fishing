@@ -65,6 +65,8 @@ const backBtn = label => `<button class="back-btn" data-back>${label || 'もど�
 // ---------- タイトル ----------
 function titleScreen() {
   showScreen('title');
+  const tf = $('#title-fish');
+  if (tf && !tf.src) tf.src = PX.fishURL(byId(FISH, 'b_koi'), 5);
   Sound.music('town');
   $('#btn-continue').disabled = !hasSave();
 }
@@ -307,9 +309,9 @@ function dexScreen(detail = null) {
         <div class="dex-grid">
           ${FISH.filter(f => f.spot === sp.id).map(f => {
             const d = G.dex[f.id];
-            return `<button class="dex-cell ${d ? 'got' : ''} ${f.boss ? 'boss' : ''}" data-id="${f.id}" ${d ? '' : 'disabled'}>
-              <svg viewBox="-70 -40 140 80"><g transform="scale(${f.shape === 'sword' ? 0.8 : 1})" ${d ? '' : 'class="sil"'}>${fishSVG(f)}</g></svg>
-              <span>${d ? f.name : (f.boss ? '👑 ？？？' : '？？？')}</span></button>`;
+            return `<button class="dex-cell ${d ? 'got' : ''} ${f.boss ? 'boss' : ''} ${f.metal ? 'metal' : ''}" data-id="${f.id}" ${d ? '' : 'disabled'}>
+              <img class="px" src="${PX.fishURL(f, 4, !d)}" alt="">
+              <span>${d ? f.name : (f.boss ? '👑 ？？？' : f.metal ? '✦ ？？？' : '？？？')}</span></button>`;
           }).join('')}
         </div>`).join('')}
       <button class="back-btn" data-back>もどる</button>
@@ -324,7 +326,8 @@ function dexDetail(id) {
   const v = render(`${headerHTML()}
     <div class="panel dex-detail">
       <h2>${f.boss ? '👑 ' : ''}${f.name}</h2>
-      <div class="dex-pic"><svg viewBox="-80 -45 160 90">${fishSVG(f)}</svg></div>
+      <div class="dex-pic" style="--w1:${byId(SPOTS, f.spot).color[0]};--w2:${byId(SPOTS, f.spot).color[1]}"><img class="px" src="${PX.fishURL(f, 6)}" alt=""></div>
+      ${f.metal ? `<p class="lead"><b>レア魚</b>：${f.rareText}</p>` : ''}
       ${f.bossText ? `<p class="lead">${f.bossText}</p>` : ''}
       <table class="dex-table">
         <tr><th>釣った数</th><td>${d.count}匹</td><th>最大</th><td>${d.max}cm</td></tr>
@@ -403,6 +406,7 @@ function helpScreen(back) {
       <li>魚を釣り上げると、経験値とお金が手に入る。</li>
       <li>建物の入口に入ると、釣具店・道具屋・宿屋・図鑑館を使える。</li>
       <li>関所の番人は、レベルが上がると通してくれる。</li>
+      <li>中盤以降、まれに<b>キラリと光るレア魚</b>がかかる。攻撃はほとんど効かず、すぐ逃げるが、<b>完璧なアワセ</b>なら一発。釣れれば経験値がとても多い。2回攻撃の技が有効。</li>
       <li>釣り場の魚を全部図鑑に載せると、水面に<b>ヌシの影</b>が現れる。</li>
     </ul>
     <h3>バトルの基本</h3>
@@ -447,6 +451,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!b || b.disabled || b.dataset.c || b.dataset.act === 'cast' || b.dataset.act === 'boss' || b.classList.contains('buy') || b.hasAttribute('data-all')) return;
     Sound.sfx(b.matches('[data-back], .back-btn, .back') ? 'back' : 'select');
   });
+  PX.init();
   Field.init();
   // iOS のダブルタップ拡大は CSS の touch-action: manipulation で防止
   titleScreen();

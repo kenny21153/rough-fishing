@@ -3,7 +3,6 @@ import {
   attackDamage, staminaLoss, tensionGain, escapeChance, landingChance,
   fishPrice, rollSize, rewards, nextExp, lineRatio, type Rng,
 } from '../src/core/rules';
-// @ts-expect-error 既存データは JS
 import { BATTLE, FISH, SPOTS, SKILLS, LURES, RODS, REELS, LINES, ITEMS, LURE_TYPES } from '../src/data/content.js';
 
 // 再現できる乱数
@@ -64,7 +63,7 @@ describe('戦闘ルール：性質', () => {
       expect(attackDamage({ atk: 1, pow: 0.1, good: [], lureType: 'spoon', tension: 0, fishHp: 99 }, f, BATTLE, R).dmg).toBeGreaterThanOrEqual(1);
   });
   it('レア魚：会心なら一撃、それ以外は0か1', () => {
-    const f = FISH.find((x: any) => x.metal);
+    const f = FISH.find((x: any) => x.metal)!;
     const R = seeded(11);
     let crits = 0;
     for (let i = 0; i < 5000; i++) {

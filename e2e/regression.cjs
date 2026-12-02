@@ -94,6 +94,53 @@ const OUT = process.env.OUT || '.';
   await p.reload(); await p.waitForTimeout(600); await p.tap('#btn-continue'); await p.waitForTimeout(400);
   check('つづきから（Lv20・島）', (await p.evaluate(() => RF.G.lv + '/' + RF.G.pos.map)) === '20/island');
 
+  // IndexedDB にも保存されているか
+  await p.waitForTimeout(500);
+  const idb = await p.evaluate(() => new Promise(res => {
+    const r = indexedDB.open('rough-fishing', 1);
+    r.onsuccess = () => { const g = r.result.transaction('saves').objectStore('saves').get('slot1'); g.onsuccess = () => res(g.result && g.result.data && g.result.data.lv); g.onerror = () => res(null); };
+    r.onerror = () => res(null);
+  }));
+  check('IndexedDB にも保存', idb === 20);
+
+  // 引き継ぎコードの書き出し
+  await p.setViewportSize({ width: 390, height: 844 });
+  await p.evaluate(() => { RF.Field.close(); });
+  const code = await p.evaluate(() => { const { encodeSave } = RF.saveApi; return encodeSave(RF.G); });
+  check('引き継ぎコードの形式', /^RF2-[0-9a-f]{8}-/.test(code));
+
+  // 別のブラウザ（新しい環境）で読み込む
+  const ctx2 = await b.newContext({ ...devices['iPhone 13'] });
+  const p2 = await ctx2.newPage();
+  p2.on('pageerror', e => errs.push('[2] ' + e.message));
+  await p2.goto(URL); await p2.waitForTimeout(500);
+  check('新しい環境では「つづきから」が押せない', await p2.$eval('#btn-continue', el => el.disabled));
+  await p2.tap('#btn-import'); await p2.waitForTimeout(200);
+  await p2.fill('textarea.code', 'RF2-00000000-壊れたコード');
+  await p2.tap('[data-load]'); await p2.waitForTimeout(200);
+  check('壊れたコードはエラー表示', !(await p2.$eval('.err', el => el.hidden)));
+  await p2.fill('textarea.code', code);
+  await p2.tap('[data-load]'); await p2.waitForSelector('.dialog'); await p2.tap('.dialog [data-v="1"]'); await p2.waitForTimeout(400);
+  check('引き継ぎコードで再開（Lv20）', (await p2.evaluate(() => RF.G.lv)) === 20 && await p2.$('#map.active') !== null);
+  await ctx2.close();
+
+  // 旧版（v1）のセーブを引き継げるか
+  const ctx3 = await b.newContext({ ...devices['iPhone 13'] });
+  await ctx3.addInitScript(() => {
+    if (!sessionStorage.getItem('seeded')) {
+      sessionStorage.setItem('seeded', '1');
+      localStorage.setItem('roughFishing.save.v1', JSON.stringify({ ver: 1, lv: 6, exp: 0, gold: 300, hp: 40, mp: 10,
+        equip: { rod: 'r1', reel: 'e1', line: 'l1', lure: 'u1' }, owned: { rod: ['r1'], reel: ['e1'], line: ['l1'], lure: ['u1'] },
+        items: {}, cooler: [{ id: 'ugui', size: 20, price: 50 }], dex: {}, spot: 'stream', stats: { battles: 0, caught: 0, lost: 0 } }));
+    }
+  });
+  const p3 = await ctx3.newPage();
+  p3.on('pageerror', e => errs.push('[3] ' + e.message));
+  await p3.goto(URL); await p3.waitForTimeout(500);
+  await p3.tap('#btn-continue'); await p3.waitForTimeout(400);
+  check('旧版セーブの引き継ぎ（Lv6・魚はお金に）', (await p3.evaluate(() => RF.G.lv + '/' + RF.G.gold + '/' + RF.G.ver)) === '6/350/2');
+  await ctx3.close();
+
   console.log(ok.join('\n'));
   console.log(errs.length ? 'ERRORS:\n' + errs.join('\n') : 'エラーなし');
   await b.close();

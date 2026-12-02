@@ -8,13 +8,16 @@ import { Field } from './field/field.js';
 import { Sound } from './audio/audio.js';
 import { PX } from './render/pixel.js';
 import * as content from './data/content.js';
+import { initSaves } from './core/save.ts';
+import * as saveApi from './core/save.ts';
 
-boot();
+// セーブを読み込んでから起動する
+initSaves().catch(() => {}).then(() => boot());
 
 // 動作確認・テスト用の窓口（ブラウザのコンソールから RF.G などで中身を見られる）
 declare global { interface Window { RF: unknown } }
 window.RF = {
-  G, resetGame, saveGame, Field, Sound, PX, Settings, content,
+  G, resetGame, saveGame, Field, Sound, PX, Settings, content, saveApi,
   get battle() { return getBattle(); },
   startBattle, mapScreen, dexScreen, dexDetail, menuScreen,
 };

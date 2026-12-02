@@ -3,7 +3,8 @@ import { FISH, GROWTH, ITEMS, LINES, LURES, LURE_TYPES, REELS, RODS, SKILLS, SPO
 import { G, byId, deleteSave, fullRecover, hasSave, loadGame, resetGame, saveGame, stats, unlockedSpots } from '../core/state.js';
 import { Sound } from '../audio/audio.js';
 import { PX } from '../render/pixel.js';
-import { INN_POS, regionAt, regionName } from '../world/map.js';
+import { INN_POS, MAPS, START_POS, regionAt, regionName } from '../world/map.js';
+import { encodeSave, decodeSave } from '../core/save.ts';
 import { Field } from '../field/field.js';
 import { Battle } from '../battle/battle.js';
 // =============================================================
@@ -389,6 +390,8 @@ export function settingsScreen() {
         <button data-s="sfx">効果音：${Sound.opt.sfx ? 'ON' : 'OFF'}</button>
         <button data-s="fast">メッセージ速度：${Settings.fast ? 'はやい' : 'ふつう'}</button>
         <button data-s="help">遊び方</button>
+        <button data-s="export">引き継ぎコードを書き出す</button>
+        <button data-s="import">引き継ぎコードを読み込む</button>
         <button data-s="reset" class="danger">セーブデータを消す</button>
       </div>
       <button class="back-btn" data-back>もどる</button>
@@ -399,7 +402,54 @@ export function settingsScreen() {
     if (b.dataset.s === 'bgm' || b.dataset.s === 'sfx') { Sound.toggle(b.dataset.s); return settingsScreen(); }
     if (b.dataset.s === 'fast') { Settings.fast = !Settings.fast; saveSettings(); settingsScreen(); }
     if (b.dataset.s === 'help') helpScreen(settingsScreen);
+    if (b.dataset.s === 'export') return exportScreen(settingsScreen);
+    if (b.dataset.s === 'import') return importScreen(settingsScreen);
     if (b.dataset.s === 'reset') ask('本当にセーブデータを消しますか？', '消す', 'やめる').then(ok => { if (ok) { deleteSave(); resetGame(); titleScreen(); } });
+  };
+}
+
+// ---------- 引き継ぎコード ----------
+export function exportScreen(back) {
+  saveGame();
+  const code = encodeSave(G);
+  const v = render(`<div class="panel">
+    <h2>引き継ぎコード（書き出し）</h2>
+    <p class="lead">このコードを別の端末やブラウザで読み込むと、続きから遊べます。メモアプリなどに保存しておくと、万一のときも安心です。</p>
+    <textarea class="code" readonly>${code}</textarea>
+    <div class="menu"><button class="big" data-copy>コピーする</button></div>
+    <p class="hint small">コピーできないときは、枠の中を長押しして「すべてを選択」→「コピー」してください。</p>
+    ${backBtn()}
+  </div>`);
+  v.onclick = async e => {
+    if (e.target.closest('[data-back]')) return back();
+    if (e.target.closest('[data-copy]')) {
+      try { await navigator.clipboard.writeText(code); toast('コピーしました'); }
+      catch (err) { const t = v.querySelector('textarea'); t.focus(); t.select(); toast('自動でコピーできませんでした。<br>選択した文字をコピーしてください。', 3000); }
+    }
+  };
+}
+export function importScreen(back) {
+  const v = render(`<div class="panel">
+    <h2>引き継ぎコード（読み込み）</h2>
+    <p class="lead">書き出したコードを貼り付けて「読み込む」を押してください。<br><b>今のセーブは上書きされます。</b></p>
+    <textarea class="code" placeholder="RF2-…… で始まるコード"></textarea>
+    <p class="err" hidden></p>
+    <div class="menu"><button class="big" data-load>読み込む</button></div>
+    ${backBtn()}
+  </div>`);
+  v.onclick = async e => {
+    if (e.target.closest('[data-back]')) return back();
+    if (!e.target.closest('[data-load]')) return;
+    const err = v.querySelector('.err');
+    let data;
+    try { data = decodeSave(v.querySelector('textarea').value); }
+    catch (x) { err.hidden = false; err.textContent = x.message; return; }
+    if (!(await ask(`Lv ${data.lv}・所持金 ${data.gold}G のセーブです。<br>読み込みますか？`, '読み込む', 'やめる'))) return;
+    resetGame(data);
+    if (!G.pos || !MAPS[G.pos.map]) G.pos = Object.assign({}, START_POS);
+    saveGame();
+    toast('セーブを読み込みました');
+    mapScreen();
   };
 }
 
@@ -445,6 +495,7 @@ export function boot() {
     resetGame(); saveGame();
     helpScreen(mapScreen);
   };
+  $('#btn-import').onclick = () => importScreen(titleScreen);
   $('#btn-continue').onclick = () => {
     if (!loadGame()) return;
     mapScreen();

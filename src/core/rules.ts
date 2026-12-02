@@ -27,7 +27,7 @@ export interface FishStats {
   diff: number;
   exp: number;
   price: number;
-  size: [number, number];
+  size: readonly number[];   // [最小, 最大] cm
   tags: string[];
   likes: string[];
   metal?: boolean;

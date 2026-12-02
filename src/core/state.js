@@ -1,11 +1,11 @@
 // @ts-nocheck  （既存コード。段階的に TypeScript へ移行する）
 import { FISH, GROWTH, LINES, LURES, REELS, RODS, SKILLS, SPOTS } from '../data/content.js';
 import { MAPS, START_POS } from '../world/map.js';
+import { SAVE_VERSION, writeSave, readSave, hasSaveData, clearSave } from './save.ts';
 // =============================================================
 // ROUGH FISHING ― プレイヤー状態・セーブ・共通計算
 // =============================================================
 
-export const SAVE_KEY = 'roughFishing.save.v1';
 
 export const byId = (list, id) => list.find(x => x.id === id);
 export const rand = (a, b) => a + Math.random() * (b - a);
@@ -14,7 +14,7 @@ export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export function newGame() {
   return {
-    ver: 1,
+    ver: SAVE_VERSION,
     lv: 1,
     exp: 0,
     gold: 100,
@@ -37,28 +37,17 @@ export function resetGame(data) {
   Object.assign(G, newGame(), data || {});
 }
 
-export function saveGame() {
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify(G)); } catch (e) { /* プライベートモード等 */ }
-}
+// セーブの読み書きは core/save.ts に任せる（保存先2か所・版の変換・引き継ぎコード）
+export function saveGame() { writeSave(G); }
 export function loadGame() {
-  try {
-    const raw = localStorage.getItem(SAVE_KEY);
-    if (!raw) return false;
-    const data = JSON.parse(raw);
-    resetGame(data);
-    if (!G.pos || !MAPS[G.pos.map]) G.pos = Object.assign({}, START_POS);
-    // 旧バージョンのクーラーボックスの魚はお金に換える
-    if (G.cooler && G.cooler.length) { G.gold += G.cooler.reduce((a, c) => a + c.price, 0); G.cooler = []; }
-    delete G.spot;
-    return true;
-  } catch (e) { return false; }
+  const data = readSave();
+  if (!data) return false;
+  resetGame(data);
+  if (!G.pos || !MAPS[G.pos.map]) G.pos = Object.assign({}, START_POS);
+  return true;
 }
-export function hasSave() {
-  try { return !!localStorage.getItem(SAVE_KEY); } catch (e) { return false; }
-}
-export function deleteSave() {
-  try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* noop */ }
-}
+export function hasSave() { return hasSaveData(); }
+export function deleteSave() { return clearSave(); }
 
 // ---- 現在の能力値 -------------------------------------------------
 export function gear() {

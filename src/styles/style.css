@@ -411,3 +411,9 @@ img.px { image-rendering: pixelated; image-rendering: crisp-edges; }
 .title-fish { width: 240px; max-width: 70vw; margin: -10px 0 26px; animation: titleSwim 3s ease-in-out infinite; filter: drop-shadow(0 6px 0 rgba(0,0,0,.35)); }
 @keyframes titleSwim { 0%,100% { transform: translate(0,0); } 50% { transform: translate(-8px,6px); } }
 .logo .l1, .logo .l2 { font-family: "DotGothic16", sans-serif; }
+
+/* ---------- 引き継ぎコード ---------- */
+textarea.code { width: 100%; min-height: 120px; margin: 8px 0; padding: 10px; border-radius: 10px; border: 2px solid var(--line2);
+  background: #0a1826; color: var(--text); font: 14px/1.4 ui-monospace, Menlo, monospace; word-break: break-all; -webkit-user-select: text; user-select: text; }
+.panel .err { color: #ffb3a8; font-size: 14px; margin: 4px 0; }
+.title-btns button.sub { min-height: 44px; font-size: 15px; background: transparent; border-color: #3c5a73; color: var(--muted); box-shadow: none; }

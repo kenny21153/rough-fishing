@@ -18,6 +18,8 @@ export class PixelPipeline {
   glowStrength = 0;
   readonly tint = new THREE.Vector3(1, 1, 1);
   vignette = 0.15;
+  /** 色づくり（B＋光のみ。0 のときは何もしない） */
+  readonly grade = { on: 0, sat: 1, contrast: 1, shadow: new THREE.Vector3(1, 1, 1), high: new THREE.Vector3(1, 1, 1) };
 
   private base: THREE.WebGLRenderTarget;
   private glowA: THREE.WebGLRenderTarget;
@@ -40,14 +42,23 @@ export class PixelPipeline {
         tBase: { value: this.base.texture }, tGlow: { value: this.glowA.texture },
         vsize: { value: new THREE.Vector2(1, 1) }, off: { value: new THREE.Vector2() }, dsize: { value: new THREE.Vector2(1, 1) },
         k: { value: 1 }, glow: { value: 0 }, vig: { value: this.vignette }, tint: { value: this.tint },
+        gOn: { value: 0 }, gSat: { value: 1 }, gCon: { value: 1 }, gShadow: { value: this.grade.shadow }, gHigh: { value: this.grade.high },
       },
       vertexShader: FULLSCREEN_VERT,
       fragmentShader: /* glsl */`
         uniform sampler2D tBase, tGlow; uniform vec2 vsize, off, dsize; uniform float k, glow, vig; uniform vec3 tint;
+        uniform float gOn, gSat, gCon; uniform vec3 gShadow, gHigh;
         void main(){
           vec2 p = gl_FragCoord.xy - off;
           vec2 cell = floor(p / k);                                  // どのドットか（整数）
           vec4 c = texture2D(tBase, (cell + 0.5) / vsize);           // ドットの中心だけを読む → くっきり
+          if (gOn > 0.5) {                                           // 時間帯ごとの色づくり（日なたと日陰で色味を変える）
+            float l = dot(c.rgb, vec3(0.299, 0.587, 0.114));
+            c.rgb = mix(vec3(l), c.rgb, gSat);
+            c.rgb = (c.rgb - 0.5) * gCon + 0.5;
+            c.rgb *= mix(gShadow, gHigh, smoothstep(0.12, 0.8, l));
+            c.rgb = max(c.rgb, 0.0);
+          }
           c.rgb += texture2D(tGlow, p / (vsize * k)).rgb * glow;     // 光のにじみはなめらかに
           c.rgb *= tint;
           vec2 q = gl_FragCoord.xy / dsize - 0.5;
@@ -125,6 +136,8 @@ export class PixelPipeline {
     this.quad.material = this.comp;
     this.comp.uniforms.glow.value = glowOn ? this.glowStrength : 0;
     this.comp.uniforms.vig.value = this.vignette;
+    const u = this.comp.uniforms, g = this.grade;
+    u.gOn.value = g.on; u.gSat.value = g.sat; u.gCon.value = g.contrast;
     r.setRenderTarget(prevTarget);
     r.render(this.quadScene, this.quadCam);
   }

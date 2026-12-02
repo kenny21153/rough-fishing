@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#10263a">
+<title>ROUGH FISHING</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- タイトル -->
+  <section id="title" class="screen active">
+    <div class="title-wrap">
+      <div class="logo">
+        <span class="l1">ROUGH</span>
+        <span class="l2">FISHING</span>
+      </div>
+      <p class="tagline">ターン制 釣りバトルRPG</p>
+      <div class="title-btns">
+        <button id="btn-new" class="big">はじめから</button>
+        <button id="btn-continue">つづきから</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 町・釣り場・ショップなど -->
+  <section id="field" class="screen">
+    <div id="view"></div>
+  </section>
+
+  <!-- バトル -->
+  <section id="battle" class="screen">
+    <div id="b-scene" class="b-scene">
+      <svg id="b-svg" viewBox="0 -40 360 270" preserveAspectRatio="xMidYMid meet"></svg>
+      <div class="b-fishinfo">
+        <span id="b-fname"></span>
+        <div class="bar"><div id="b-fbar" class="bar-in"></div></div>
+      </div>
+      <div class="b-tension">
+        <span>テンション</span>
+        <div class="bar"><div id="b-tbar" class="bar-in tension"></div><i class="mark"></i></div>
+        <b id="b-tval">0</b>
+      </div>
+    </div>
+    <div id="b-msg" class="b-msg"></div>
+    <div class="b-bottom">
+      <div id="b-status" class="b-status"></div>
+      <div id="b-cmd" class="b-cmd"></div>
+    </div>
+  </section>
+
+  <div id="flash" class="flash"></div>
+</div>
+
+<script src="js/data.js"></script>
+<script src="js/state.js"></script>
+<script src="js/battle.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>

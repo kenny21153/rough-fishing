@@ -15,6 +15,18 @@ function showScreen(id) {
   window.scrollTo(0, 0);
 }
 
+// 画面内の確認ダイアログ（confirm() が使えない環境向け）
+function ask(text, yes = 'はい', no = 'いいえ') {
+  return new Promise(res => {
+    const d = document.createElement('div');
+    d.className = 'dialog';
+    d.innerHTML = `<div class="dialog-box"><p>${text}</p><div class="dialog-btns">
+      <button class="sub" data-v="0">${no}</button><button class="big" data-v="1">${yes}</button></div></div>`;
+    d.onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; d.remove(); res(b.dataset.v === '1'); };
+    document.body.appendChild(d);
+  });
+}
+
 function toast(html, ms = 2200) {
   const t = document.createElement('div');
   t.className = 'toast';
@@ -422,7 +434,7 @@ function settingsScreen() {
     const b = e.target.closest('[data-s]'); if (!b) return;
     if (b.dataset.s === 'fast') { Settings.fast = !Settings.fast; saveSettings(); settingsScreen(); }
     if (b.dataset.s === 'help') helpScreen(settingsScreen);
-    if (b.dataset.s === 'reset' && confirm('本当にセーブデータを消しますか？')) { deleteSave(); G = newGame(); titleScreen(); }
+    if (b.dataset.s === 'reset') ask('本当にセーブデータを消しますか？', '消す', 'やめる').then(ok => { if (ok) { deleteSave(); G = newGame(); titleScreen(); } });
   };
 }
 
@@ -452,8 +464,8 @@ function helpScreen(back) {
 
 // ---------- 起動 ----------
 document.addEventListener('DOMContentLoaded', () => {
-  $('#btn-new').onclick = () => {
-    if (hasSave() && !confirm('セーブデータがあります。はじめから遊びますか？')) return;
+  $('#btn-new').onclick = async () => {
+    if (hasSave() && !(await ask('セーブデータがあります。<br>はじめから遊びますか？', 'はじめから', 'やめる'))) return;
     G = newGame(); saveGame();
     helpScreen(townScreen);
   };

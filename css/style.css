@@ -299,3 +299,11 @@ button:disabled { opacity: .4; }
 @media (prefers-reduced-motion: reduce) {
   .fishanim, .wave, .aura { animation: none !important; }
 }
+
+/* 確認ダイアログ */
+.dialog { position: fixed; inset: 0; z-index: 70; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(0,0,0,.6); }
+.dialog-box { width: min(340px, 100%); background: var(--panel); border: 2px solid var(--line); border-radius: 16px; padding: 18px; text-align: center; }
+.dialog-box p { margin: 0 0 16px; font-size: 16px; }
+.dialog-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.dialog-btns button { min-height: 48px; border-radius: 12px; border: 2px solid var(--line2); background: transparent; font-weight: 700; }
+.dialog-btns button.big { background: linear-gradient(#f0954d, #d06b26); border-color: #ffd29a; color: #fff; font-size: 16px; }

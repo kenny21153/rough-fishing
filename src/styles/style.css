@@ -432,8 +432,8 @@ textarea.code { width: 100%; min-height: 120px; margin: 8px 0; padding: 10px; bo
 .hd-area.pop { animation: areaPop 2.6s ease-out forwards; }
 .hd-fps { padding: 2px 8px; border-radius: 8px; background: rgba(0, 0, 0, .55); color: #8fe08a; font-size: 12px; }
 .hd-fps.bad { color: #ff8a7a; }
-.hd-tools { position: absolute; left: 8px; right: 8px; top: 40px; display: flex; gap: 6px; flex-wrap: wrap; }
-.hd-tools button { min-height: 36px; padding: 4px 12px; border-radius: 18px; font-size: 13px; background: rgba(9, 22, 35, .78); border: 1.5px solid #3c5a73; color: var(--text); }
+.hd-tools { position: absolute; left: 6px; right: 6px; top: 40px; display: flex; gap: 4px; flex-wrap: wrap; }
+.hd-tools button { min-height: 36px; padding: 4px 9px; border-radius: 18px; font-size: 12px; white-space: nowrap; background: rgba(9, 22, 35, .78); border: 1.5px solid #3c5a73; color: var(--text); }
 .hd-badge { font-size: 11px; color: #c9a2ff; border: 1px solid #6a4a9a; border-radius: 10px; padding: 2px 8px; }
 @media (orientation: landscape) and (max-height: 520px) {
   #hd.active { display: block; position: relative; }

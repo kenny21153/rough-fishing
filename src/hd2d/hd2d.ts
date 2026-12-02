@@ -26,8 +26,16 @@ const PEOPLE = (): Record<string, Canvases> => PX.people as unknown as Record<st
 type Dir = 'up' | 'down' | 'left' | 'right';
 const DIRS: Record<Dir, [number, number]> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 const STEP_MS = 190;
-const SPRITE_TILT = -0.38;             // 板状キャラをカメラ側へ少し傾ける（HD-2D 風）
-const CAM_OFFSET = new THREE.Vector3(0, 10.5, 13.5);
+// ---------- 視点 ----------
+// off: プレイヤーから見たカメラの位置  tilt: 板状のキャラ・木をカメラ側へ傾ける角度
+// band/amount: ジオラマ風ぼかし（ピントの合う幅／ぼけの強さ）
+interface View { name: string; off: [number, number, number]; fovP: number; fovL: number; tilt: number; band: number; amount: number }
+const VIEWS: View[] = [
+  { name: '見下ろし', off: [0, 16, 8.5], fovP: 34, fovL: 27, tilt: -0.62, band: 0.3, amount: 4.5 },
+  { name: '標準', off: [0, 13, 11], fovP: 36, fovL: 29, tilt: -0.5, band: 0.22, amount: 6.5 },
+  { name: '低め', off: [0, 10.5, 13.5], fovP: 38, fovL: 30, tilt: -0.38, band: 0.16, amount: 9 },
+];
+const VIEW_KEY = 'roughFishing.hd2d.view';
 const WATER_Y = -0.3;
 
 // ---------- 画質 ----------
@@ -212,6 +220,10 @@ class HD2D {
   private dialogNext: (() => void) | null = null;
   private camTarget = new THREE.Vector3();
   private lastRegion = '';
+  // 視点と、視点に合わせて傾ける板（木・岩・人）
+  private v = 0;
+  private boards: { mesh: THREE.InstancedMesh; at: [number, number, number][] }[] = [];
+  private blobs: THREE.Mesh[] = [];
   // FPS
   private frames = 0; private fpsT = performance.now(); private lowCount = 0;
   private cleanups: (() => void)[] = [];
@@ -228,8 +240,10 @@ class HD2D {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    try { const sv = Number(localStorage.getItem(VIEW_KEY)); if (sv >= 0 && sv < VIEWS.length) this.v = sv; } catch { /* noop */ }
     this.buildWorld();
     this.applyQuality();
+    this.setView(this.v);
     this.setTime(0);
     this.bindInput();
     this.resize();
@@ -249,6 +263,7 @@ class HD2D {
           <span class="hd-fps">-- fps</span>
         </div>
         <div class="hd-tools">
+          <button data-t="view">視点：見下ろし</button>
           <button data-t="time">時間：昼</button>
           <button data-t="q">画質：高（自動）</button>
           <button data-t="exit">2D版に戻る</button>
@@ -341,15 +356,14 @@ class HD2D {
     const tb = billboardMaterial(tex(T.tree));
     const treeMesh = new THREE.InstancedMesh(treeQuad, tb.m, trees.length);
     treeMesh.customDepthMaterial = tb.d; treeMesh.castShadow = true; treeMesh.receiveShadow = true;
-    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(SPRITE_TILT, 0, 0));
-    trees.forEach(([x, y], i) => { const s = 0.92 + (hash(x, y) % 5) * 0.04; treeMesh.setMatrixAt(i, m4.compose(new THREE.Vector3(x, 0, y + 0.15), q, new THREE.Vector3(s, s, s))); });
+    this.boards.push({ mesh: treeMesh, at: trees.map(([x, y]) => { const s = 0.92 + (hash(x, y) % 5) * 0.04; return [x, y + 0.15, s] as [number, number, number]; }) });
     this.scene.add(treeMesh);
     // 岩（板）
     const rb = billboardMaterial(tex(T.rock));
     const rockQuad = new THREE.PlaneGeometry(1, 1); rockQuad.translate(0, 0.42, 0);
     const rockMesh = new THREE.InstancedMesh(rockQuad, rb.m, rocks.length);
     rockMesh.customDepthMaterial = rb.d; rockMesh.castShadow = true;
-    rocks.forEach(([x, y], i) => rockMesh.setMatrixAt(i, m4.compose(new THREE.Vector3(x, 0, y), q, new THREE.Vector3(1, 1, 1))));
+    this.boards.push({ mesh: rockMesh, at: rocks.map(([x, y]) => [x, y, 1] as [number, number, number]) });
     this.scene.add(rockMesh);
     // 山（四角すい）
     const cone = new THREE.ConeGeometry(0.74, 1.7, 4, 1); cone.rotateY(Math.PI / 4); cone.translate(0, 0.85, 0);
@@ -395,9 +409,9 @@ class HD2D {
     const img = PEOPLE()[look] || PEOPLE().boy;
     const { m, d } = billboardMaterial(tex(img.down0));
     const mesh = new THREE.Mesh(quad, m);
-    mesh.customDepthMaterial = d; mesh.castShadow = true; mesh.rotation.x = SPRITE_TILT;
+    mesh.customDepthMaterial = d; mesh.castShadow = true;
     const blob = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.5), new THREE.MeshBasicMaterial({ map: tex(blobTex), transparent: true, depthWrite: false }));
-    blob.rotation.x = -Math.PI / 2 - SPRITE_TILT; blob.position.set(0, 0.02, 0.05); mesh.add(blob);
+    blob.rotation.x = -Math.PI / 2; blob.position.set(0, 0.02, 0.05); this.blobs.push(blob); mesh.add(blob);
     return { mesh, mat: m, depth: d, look };
   }
   private setFrame(p: { mat: THREE.MeshStandardMaterial; depth: THREE.MeshDepthMaterial; look: string }, dir: Dir, f: number) {
@@ -423,8 +437,23 @@ class HD2D {
     }
     this.resize();
     this.setTime(this.t);
+    if (this.tilt) { this.tilt.uniforms.band.value = VIEWS[this.v].band; this.tilt.uniforms.amount.value = VIEWS[this.v].amount; }
     const b = this.root.querySelector('[data-t=q]')!;
     b.textContent = `画質：${Q.name}${this.autoQ ? '（自動）' : ''}`;
+  }
+  private setView(i: number): void {
+    this.v = i; const V = VIEWS[i];
+    try { localStorage.setItem(VIEW_KEY, String(i)); } catch { /* noop */ }
+    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(V.tilt, 0, 0)), m4 = new THREE.Matrix4();
+    for (const b of this.boards) {
+      b.at.forEach(([x, z, s], k) => b.mesh.setMatrixAt(k, m4.compose(new THREE.Vector3(x, 0, z), q, new THREE.Vector3(s, s, s))));
+      b.mesh.instanceMatrix.needsUpdate = true;
+    }
+    for (const o of [this.player.mesh, ...this.npcs.map(n => n.mesh)]) o.rotation.x = V.tilt;
+    for (const bl of this.blobs) bl.rotation.x = -Math.PI / 2 - V.tilt;
+    if (this.tilt) { this.tilt.uniforms.band.value = V.band; this.tilt.uniforms.amount.value = V.amount; }
+    this.resize();
+    this.root.querySelector('[data-t=view]')!.textContent = `視点：${V.name}`;
   }
   private setTime(i: number): void {
     this.t = i; const T = TIMES[i];
@@ -445,7 +474,8 @@ class HD2D {
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     // 縦長の画面では少し引いて広く見せる
-    this.camera.fov = w < h ? 38 : 30;
+    const V = VIEWS[this.v];
+    this.camera.fov = w < h ? V.fovP : V.fovL;
     this.camera.updateProjectionMatrix();
     if (this.composer) {
       this.composer.setSize(w, h);
@@ -470,6 +500,7 @@ class HD2D {
     on(this.root.querySelector('.hd-tools')!, 'click', (e: Event) => {
       const t = (e.target as HTMLElement).closest('[data-t]') as HTMLElement | null; if (!t) return;
       Sound.sfx('select');
+      if (t.dataset.t === 'view') this.setView((this.v + 1) % VIEWS.length);
       if (t.dataset.t === 'time') this.setTime((this.t + 1) % TIMES.length);
       if (t.dataset.t === 'q') { if (this.autoQ) { this.autoQ = false; this.q = 0; } else this.q = (this.q + 1) % QUALITIES.length; this.applyQuality(); }
       if (t.dataset.t === 'exit') this.exit();
@@ -550,7 +581,7 @@ class HD2D {
     for (const o of this.npcs) { const [x, y] = this.npcPos(o.n); o.mesh.position.set(x, 0, y + 0.1); }
     // カメラ（なめらかに追う）
     this.camTarget.lerp(new THREE.Vector3(px, 0, py), 0.12);
-    this.camera.position.copy(this.camTarget).add(CAM_OFFSET);
+    this.camera.position.copy(this.camTarget).add(new THREE.Vector3(...VIEWS[this.v].off));
     this.camera.lookAt(this.camTarget.x, 0.4, this.camTarget.z);
     // 太陽はプレイヤーの周りだけ影を描く（軽くするため）
     const T = TIMES[this.t];

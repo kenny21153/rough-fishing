@@ -27,7 +27,29 @@
     </div>
   </section>
 
-  <!-- 町・釣り場・ショップなど -->
+  <!-- マップ -->
+  <section id="map" class="screen">
+    <div id="m-hud" class="m-hud"></div>
+    <div id="m-view" class="m-view">
+      <canvas id="m-canvas"></canvas>
+      <div id="m-area" class="m-area"></div>
+      <div id="m-msg" class="m-msg"></div>
+    </div>
+    <div class="m-ctrl">
+      <div id="m-pad" class="m-pad">
+        <button data-d="up" class="u" aria-label="上">▲</button>
+        <button data-d="left" class="l" aria-label="左">◀</button>
+        <button data-d="right" class="r" aria-label="右">▶</button>
+        <button data-d="down" class="d" aria-label="下">▼</button>
+      </div>
+      <div class="m-btns">
+        <button id="m-menu" class="m-menu">メニュー</button>
+        <button id="m-a" class="m-a">A<small>調べる</small></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- メニュー・ショップなど -->
   <section id="field" class="screen">
     <div id="view"></div>
   </section>
@@ -59,6 +81,8 @@
 <script src="js/audio.js"></script>
 <script src="js/data.js"></script>
 <script src="js/state.js"></script>
+<script src="js/map.js"></script>
+<script src="js/field.js"></script>
 <script src="js/battle.js"></script>
 <script src="js/game.js"></script>
 </body>

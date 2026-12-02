@@ -23,7 +23,7 @@ function newGame() {
     items: { onigiri: 3, coffee: 1 },
     cooler: [],        // 釣った魚 [{id, size, price}]
     dex: {},           // 図鑑 {fishId: {count, max}}
-    spot: null,        // 今いる釣り場（null = 町）
+    pos: null,         // マップ上の位置 {map, x, y, dir}
     stats: { battles: 0, caught: 0, lost: 0 },
   };
 }
@@ -39,6 +39,8 @@ function loadGame() {
     if (!raw) return false;
     const data = JSON.parse(raw);
     G = Object.assign(newGame(), data);
+    if (!G.pos || !MAPS[G.pos.map]) G.pos = Object.assign({}, START_POS);
+    delete G.spot;
     return true;
   } catch (e) { return false; }
 }

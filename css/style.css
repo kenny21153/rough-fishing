@@ -307,3 +307,55 @@ button:disabled { opacity: .4; }
 .dialog-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .dialog-btns button { min-height: 48px; border-radius: 12px; border: 2px solid var(--line2); background: transparent; font-weight: 700; }
 .dialog-btns button.big { background: linear-gradient(#f0954d, #d06b26); border-color: #ffd29a; color: #fff; font-size: 16px; }
+
+/* =============================================================
+   マップ画面
+   ============================================================= */
+#map.active { display: flex; flex-direction: column; height: 100vh; height: 100dvh; overflow: hidden; background: #0a1826;
+  padding-top: var(--safe-t); }
+.m-hud { display: flex; gap: 10px; align-items: center; padding: 6px 12px; font-size: 13px; color: var(--muted);
+  background: rgba(9, 22, 35, .95); border-bottom: 2px solid var(--line2); white-space: nowrap; overflow: hidden; }
+.m-hud b { color: var(--text); }
+.m-hud .lv { color: var(--line); font-weight: 700; font-size: 15px; }
+.m-hud .hp.low b { color: #ff7a6a; }
+.m-hud .gold { margin-left: auto; color: #ffd36b; font-weight: 700; font-size: 15px; }
+.m-view { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; }
+#m-canvas { display: block; image-rendering: pixelated; }
+.m-area { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); padding: 4px 16px; border-radius: 16px;
+  background: rgba(9, 22, 35, .8); border: 1.5px solid var(--line2); font-size: 14px; font-weight: 700; color: var(--line); pointer-events: none; opacity: 0; }
+.m-area.pop { animation: areaPop 2.6s ease-out forwards; }
+@keyframes areaPop { 0% { opacity: 0; transform: translate(-50%, -8px); } 12% { opacity: 1; transform: translate(-50%, 0); } 75% { opacity: 1; } 100% { opacity: 0; } }
+.m-msg { position: absolute; left: 8px; right: 8px; bottom: 8px; min-height: 84px; padding: 10px 14px 16px; border-radius: 12px; display: none;
+  background: rgba(6, 16, 26, .96); border: 2px solid var(--line); box-shadow: inset 0 0 0 3px #0a1826, inset 0 0 0 4px #4a3d22; font-size: 16px; line-height: 1.6; }
+.m-msg.on { display: block; animation: msgIn .15s ease-out; }
+.m-msg p { margin: 0; }
+.m-msg b { color: #ffd36b; }
+.m-msg .who { display: block; font-size: 12.5px; color: var(--line); font-weight: 700; }
+.m-msg .more { position: absolute; right: 14px; bottom: 4px; font-style: normal; font-size: 12px; color: var(--line); animation: blink 1s infinite; }
+.m-ctrl { flex: 0 0 auto; display: flex; justify-content: space-between; align-items: center; padding: 10px 18px calc(14px + var(--safe-b));
+  background: linear-gradient(#10263a, #0a1826); border-top: 2px solid var(--line2); }
+.m-pad { display: grid; grid-template-columns: repeat(3, 58px); grid-template-rows: repeat(3, 54px); gap: 2px; }
+.m-pad button, .m-a, .m-menu { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: none; }
+.m-pad button { border-radius: 12px; border: 2px solid #3c5a73; background: linear-gradient(#2a4d6c, #1b3a56); font-size: 20px; color: var(--text); box-shadow: 0 3px 0 #06121d; }
+.m-pad button.on { transform: translateY(2px); box-shadow: 0 1px 0 #06121d; background: #36658c; }
+.m-pad .u { grid-column: 2; grid-row: 1; } .m-pad .l { grid-column: 1; grid-row: 2; }
+.m-pad .r { grid-column: 3; grid-row: 2; } .m-pad .d { grid-column: 2; grid-row: 3; }
+.m-btns { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.m-a { width: 92px; height: 92px; border-radius: 50%; border: 3px solid #ffd29a; background: radial-gradient(circle at 35% 30%, #f6a565, #d06b26);
+  color: #fff; font-size: 30px; font-weight: 900; line-height: 1; box-shadow: 0 4px 0 #6b3512; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.m-a small { font-size: 11px; font-weight: 700; margin-top: 2px; }
+.m-a.on { transform: translateY(3px); box-shadow: 0 1px 0 #6b3512; }
+.m-menu { min-height: 40px; padding: 4px 18px; border-radius: 20px; border: 2px solid var(--line2); background: #1b3a56; font-size: 14px; font-weight: 700; }
+
+@media (orientation: landscape) and (max-height: 520px) {
+  #map.active { display: block; position: relative; }
+  .m-hud { position: absolute; left: 0; right: 0; top: 0; z-index: 3; padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right)); background: rgba(9,22,35,.7); }
+  .m-view { position: absolute; inset: 0; }
+  .m-ctrl { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; background: none; border: 0; pointer-events: none;
+    padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
+  .m-ctrl > * { pointer-events: auto; }
+  .m-pad button { background: rgba(27, 58, 86, .7); }
+  .m-a { opacity: .9; }
+  .m-msg { left: 200px; right: 160px; bottom: 12px; }
+  .m-area { top: 40px; }
+}

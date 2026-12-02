@@ -49,13 +49,18 @@ function headerHTML() {
   </div>`;
 }
 
-function render(html, track = G.spot ? 'field' : 'town') {
+function currentTrack() { return G.pos && regionAt(G.pos.map, G.pos.x, G.pos.y) ? 'field' : 'town'; }
+function render(html, track = currentTrack()) {
   Sound.music(track);
   const v = $('#view');
   v.innerHTML = html;
   showScreen('field');
   return v;
 }
+
+// メニュー画面の「もどる」の戻り先（建物から来たらマップ、メニューから来たらメニュー）
+let returnTo = () => mapScreen();
+const backBtn = label => `<button class="back-btn" data-back>${label || 'もどる'}</button>`;
 
 // ---------- タイトル ----------
 function titleScreen() {
@@ -64,141 +69,79 @@ function titleScreen() {
   $('#btn-continue').disabled = !hasSave();
 }
 
-// ---------- 町 ----------
-function townScreen() {
-  G.spot = null;
-  fullRecover();
-  saveGame();
-  const coolerCount = G.cooler.length;
+// ---------- マップ ----------
+function mapScreen() {
+  returnTo = () => mapScreen();
+  Field.open();
+}
+
+// ---------- メニュー（マップ上の「メニュー」ボタン） ----------
+function menuScreen() {
+  returnTo = () => menuScreen();
   const dexCount = Object.keys(G.dex).length;
   const v = render(`${headerHTML()}
-    <div class="panel town">
-      <h2>港町ルアーナ</h2>
-      <p class="lead">釣り人が集まる小さな町。町に戻るとスタミナと集中力は全回復します。</p>
+    <div class="panel">
+      <h2>メニュー</h2>
+      <p class="lead">現在地：${regionName(G.pos.map, G.pos.x, G.pos.y)}</p>
       <div class="menu">
-        <button data-go="spots" class="big">🎣 釣りに出かける</button>
-        <button data-go="shop">釣具店</button>
-        <button data-go="sell">魚を売る ${coolerCount ? `<span class="badge">${coolerCount}</span>` : ''}</button>
+        <button data-go="item">道具</button>
         <button data-go="equip">装備</button>
         <button data-go="dex">魚図鑑 <small>${dexCount}/${FISH.length}</small></button>
         <button data-go="status">釣り人の記録</button>
+        <button data-go="help">遊び方</button>
         <button data-go="settings" class="sub">設定</button>
       </div>
+      ${backBtn('とじる')}
     </div>`);
   v.onclick = e => {
+    if (e.target.closest('[data-back]')) return mapScreen();
     const b = e.target.closest('[data-go]'); if (!b) return;
-    ({ spots: spotsScreen, shop: () => shopScreen('rod'), sell: sellScreen, equip: equipScreen,
-       dex: dexScreen, status: statusScreen, settings: settingsScreen })[b.dataset.go]();
+    ({ item: fieldItemScreen, equip: () => equipScreen(), dex: () => dexScreen(), status: statusScreen,
+       help: () => helpScreen(menuScreen), settings: settingsScreen })[b.dataset.go]();
   };
 }
 
-// ---------- 釣り場選択 ----------
-function spotsScreen() {
+// ---------- 宿屋 ----------
+function innPrice() { return 5 + G.lv * 3; }
+function innScreen() {
+  returnTo = () => mapScreen();
+  const s = stats(), price = innPrice();
   const v = render(`${headerHTML()}
     <div class="panel">
-      <h2>釣り場をえらぶ</h2>
-      <div class="spot-list">
-        ${SPOTS.map(sp => {
-          const open = G.lv >= sp.lv;
-          const list = spotFish(sp.id);
-          const got = list.filter(f => G.dex[f.id]).length;
-          const boss = spotBoss(sp.id);
-          return `<button class="spot-card" data-spot="${sp.id}" ${open ? '' : 'disabled'} style="--w1:${sp.color[0]};--w2:${sp.color[1]}">
-            <span class="sp-name">${sp.name}</span>
-            <span class="sp-desc">${open ? sp.desc : `Lv ${sp.lv} で解放`}</span>
-            ${open ? `<span class="sp-meta">図鑑 ${got}/${list.length}${G.dex[boss.id] ? '　👑ヌシ制覇' : ''}</span>` : ''}
-          </button>`;
-        }).join('')}
+      <h2>宿屋</h2>
+      <p class="lead">「いらっしゃい。ひと晩 <b>${price}G</b> だよ。<br>ぐっすり眠れば、スタミナも集中力も元どおりさ。」</p>
+      <div class="menu">
+        <button class="big" data-stay>泊まる（${price}G）</button>
       </div>
-      <button class="back-btn" data-back>町に戻る</button>
+      ${backBtn('店を出る')}
     </div>`);
   v.onclick = e => {
-    if (e.target.closest('[data-back]')) return townScreen();
-    const b = e.target.closest('[data-spot]'); if (b && !b.disabled) spotScreen(b.dataset.spot);
+    if (e.target.closest('[data-back]')) return mapScreen();
+    if (!e.target.closest('[data-stay]')) return;
+    if (G.gold >= price) { G.gold -= price; toast('ぐっすり眠った。<br>スタミナと集中力が回復した！'); }
+    else toast('「お代はツケにしとくよ」<br>スタミナと集中力が回復した！', 2600);
+    fullRecover(); saveGame(); Sound.sfx('heal');
+    innScreen();
   };
 }
 
-// ---------- 釣り場 ----------
-function spotScreen(spotId) {
-  G.spot = spotId;
-  saveGame();
-  const sp = byId(SPOTS, spotId);
-  const list = spotFish(spotId);
-  const boss = spotBoss(spotId);
-  const ready = bossReady(spotId);
-  const s = stats();
-  const v = render(`${headerHTML()}
-    <div class="panel spot">
-      <div class="spot-scene" style="--w1:${sp.color[0]};--w2:${sp.color[1]}">
-        <div class="spot-title">${sp.name}</div>
-        <div class="bobber" id="bobber"></div>
-        <div class="ripple" id="ripple"></div>
-      </div>
-      <div class="fish-chips">
-        ${list.map(f => `<span class="chip ${G.dex[f.id] ? 'got' : ''}">${G.dex[f.id] ? f.name : '？？？'}</span>`).join('')}
-        <span class="chip boss ${G.dex[boss.id] ? 'got' : ''}">👑 ${G.dex[boss.id] ? boss.name : 'ヌシ'}</span>
-      </div>
-      <p class="hint">${ready ? `<b>ヌシの気配がする……！</b>` : `この釣り場の魚をすべて図鑑に登録すると、ヌシに挑めます。`}</p>
-      <p class="hint small">装備中：${byId(LURES, G.equip.lure).name}（${LURE_TYPES[s.lureType]}）／${byId(LINES, G.equip.line).name}</p>
-      <div class="menu">
-        <button class="big" data-act="cast">キャストする</button>
-        ${ready ? `<button class="boss-btn" data-act="boss">👑 ヌシに挑む</button>` : ''}
-        <button data-act="item">道具を使う</button>
-        <button data-act="equip">装備を変える</button>
-        <button class="sub" data-act="town">町に戻る（全回復）</button>
-      </div>
-    </div>`);
-  let casting = false;
-  v.onclick = async e => {
-    const b = e.target.closest('[data-act]'); if (!b || casting) return;
-    const a = b.dataset.act;
-    if (a === 'town') return townScreen();
-    if (a === 'equip') return equipScreen(() => spotScreen(spotId));
-    if (a === 'item') return fieldItemScreen(spotId);
-    if (a === 'cast' || a === 'boss') {
-      if (G.hp <= 0) return toast('スタミナがない。町で休もう。');
-      casting = true;
-      v.querySelectorAll('button').forEach(x => x.disabled = true);
-      const fish = a === 'boss' ? boss : pickFish(spotId);
-      await castAnimation(a === 'boss');
-      startBattle(fish, spotId);
-    }
-  };
-}
-
-function castAnimation(isBoss) {
-  return new Promise(res => {
-    const bob = $('#bobber'), rip = $('#ripple');
-    bob.classList.add('cast');
-    Sound.sfx('cast');
-    setTimeout(() => Sound.sfx('plop'), 520);
-    const wait = isBoss ? 1600 : 700 + Math.random() * 900;
-    setTimeout(() => { bob.classList.add('bite'); rip.classList.add('on'); Sound.sfx('bite'); }, wait);
-    setTimeout(() => {
-      Sound.sfx(isBoss ? 'boss' : 'hit_on');
-      const f = $('#flash');
-      f.textContent = isBoss ? '!!' : '!';
-      f.className = 'flash on' + (isBoss ? ' boss' : '');
-      setTimeout(() => { f.className = 'flash'; res(); }, 650);
-    }, wait + 450);
-  });
-}
-
-function startBattle(fish, spotId) {
+function startBattle(fish) {
   currentBattle = new Battle(fish, (result) => {
     currentBattle = null;
     if (result === 'exhaust') {
-      townScreen();
-      toast('へとへとになって町に戻った……<br>スタミナと集中力が回復した。', 2800);
+      G.pos = Object.assign({}, INN_POS);
+      fullRecover(); saveGame();
+      mapScreen();
+      Field.say(['へとへとになって倒れてしまった……', '気がつくと宿屋の前にいた。<br>スタミナと集中力が回復した。']);
     } else {
-      spotScreen(spotId);
+      mapScreen();
     }
   });
   currentBattle.start();
 }
 
-// ---------- 釣り場で道具を使う ----------
-function fieldItemScreen(spotId) {
+// ---------- 道具（マップで使う） ----------
+function fieldItemScreen() {
   const s = stats();
   const usable = ITEMS.filter(it => it.use === 'battle_field' && (G.items[it.id] || 0) > 0);
   const v = render(`${headerHTML()}
@@ -209,10 +152,11 @@ function fieldItemScreen(spotId) {
           <span class="r1"><b>${it.name}</b><em>×${G.items[it.id]}</em></span><span class="r2">${it.desc}</span></button>`).join('')
           : '<p class="empty">使える道具がない</p>'}
       </div>
-      <button class="back-btn" data-back>もどる</button>
+      <p class="hint small">フックとタモ網は戦闘中に使えます。</p>
+      ${backBtn()}
     </div>`);
   v.onclick = e => {
-    if (e.target.closest('[data-back]')) return spotScreen(spotId);
+    if (e.target.closest('[data-back]')) return returnTo();
     const b = e.target.closest('[data-id]'); if (!b) return;
     const it = byId(ITEMS, b.dataset.id);
     G.items[it.id]--;
@@ -221,7 +165,7 @@ function fieldItemScreen(spotId) {
     Sound.sfx('heal');
     saveGame();
     toast(`${it.name}を使った。`);
-    fieldItemScreen(spotId);
+    fieldItemScreen();
   };
 }
 
@@ -256,10 +200,10 @@ function shopScreen(tab) {
         }).join('')}
       </div>
       <p class="hint small">新しい釣り場が解放されると品ぞろえが増えます。</p>
-      <button class="back-btn" data-back>町に戻る</button>
+      <button class="back-btn" data-back>もどる</button>
     </div>`);
   v.onclick = e => {
-    if (e.target.closest('[data-back]')) return townScreen();
+    if (e.target.closest('[data-back]')) return returnTo();
     const t = e.target.closest('[data-tab]'); if (t) return shopScreen(t.dataset.tab);
     const b = e.target.closest('.buy'); if (!b || b.disabled) return;
     const g = byId(list, b.dataset.id);
@@ -291,10 +235,10 @@ function sellScreen() {
         }).join('') : '<p class="empty">クーラーボックスは空っぽだ</p>'}
       </div>
       ${G.cooler.length ? `<button class="big" data-all>すべて売る（${total.toLocaleString()}G）</button>` : ''}
-      <button class="back-btn" data-back>町に戻る</button>
+      <button class="back-btn" data-back>もどる</button>
     </div>`);
   v.onclick = e => {
-    if (e.target.closest('[data-back]')) return townScreen();
+    if (e.target.closest('[data-back]')) return returnTo();
     if (e.target.closest('[data-all]')) {
       G.gold += total; G.cooler = []; saveGame(); Sound.sfx('coin');
       toast(`${total.toLocaleString()}G で売れた！`);
@@ -310,7 +254,7 @@ function sellScreen() {
 
 // ---------- 装備 ----------
 const SLOTS = [['rod', 'ロッド', RODS], ['reel', 'リール', REELS], ['line', 'ライン', LINES], ['lure', 'ルアー', LURES]];
-function equipScreen(back = townScreen, open = null) {
+function equipScreen(back = () => returnTo(), open = null) {
   const s = stats();
   const v = render(`${headerHTML()}
     <div class="panel">
@@ -368,10 +312,10 @@ function dexScreen(detail = null) {
               <span>${d ? f.name : (f.boss ? '👑 ？？？' : '？？？')}</span></button>`;
           }).join('')}
         </div>`).join('')}
-      <button class="back-btn" data-back>町に戻る</button>
+      <button class="back-btn" data-back>もどる</button>
     </div>`);
   v.onclick = e => {
-    if (e.target.closest('[data-back]')) return townScreen();
+    if (e.target.closest('[data-back]')) return returnTo();
     const b = e.target.closest('[data-id]'); if (b && !b.disabled) dexDetail(b.dataset.id);
   };
 }
@@ -419,9 +363,9 @@ function statusScreen() {
           ${sk.lv > G.lv ? '' : `<span class="r2">${sk.desc}（威力 ${sk.pow ? '×' + sk.pow : '―'}／成功率 ${sk.acc}%${sk.good.length ? '／得意：' + sk.good.join('・') : ''}）</span>`}
         </div>`).join('')}
       </div>
-      <button class="back-btn" data-back>町に戻る</button>
+      <button class="back-btn" data-back>もどる</button>
     </div>`);
-  v.onclick = e => { if (e.target.closest('[data-back]')) townScreen(); };
+  v.onclick = e => { if (e.target.closest('[data-back]')) returnTo(); };
 }
 
 // ---------- 設定 ----------
@@ -436,10 +380,10 @@ function settingsScreen() {
         <button data-s="help">遊び方</button>
         <button data-s="reset" class="danger">セーブデータを消す</button>
       </div>
-      <button class="back-btn" data-back>町に戻る</button>
+      <button class="back-btn" data-back>もどる</button>
     </div>`);
   v.onclick = e => {
-    if (e.target.closest('[data-back]')) return townScreen();
+    if (e.target.closest('[data-back]')) return returnTo();
     const b = e.target.closest('[data-s]'); if (!b) return;
     if (b.dataset.s === 'bgm' || b.dataset.s === 'sfx') { Sound.toggle(b.dataset.s); return settingsScreen(); }
     if (b.dataset.s === 'fast') { Settings.fast = !Settings.fast; saveSettings(); settingsScreen(); }
@@ -451,6 +395,15 @@ function settingsScreen() {
 function helpScreen(back) {
   const v = render(`<div class="panel help">
     <h2>遊び方</h2>
+    <h3>マップ</h3>
+    <ul>
+      <li><b>十字キー</b>で歩く。<b>Aボタン</b>で話す・調べる。</li>
+      <li><b>水辺を歩く</b>と、ときどき魚が飛びついてくる。</li>
+      <li><b>水に向かってA</b>を押すと、自分で竿を出せる。</li>
+      <li>建物の入口に入ると、釣具店・魚屋・宿屋・図鑑館を使える。</li>
+      <li>関所の番人は、レベルが上がると通してくれる。</li>
+      <li>釣り場の魚を全部図鑑に載せると、水面に<b>ヌシの影</b>が現れる。</li>
+    </ul>
     <h3>バトルの基本</h3>
     <ul>
       <li><b>釣る</b>：リールを巻いて魚を弱らせる。魚の体力が0になると取り込みに挑戦。</li>
@@ -463,7 +416,7 @@ function helpScreen(back) {
     <ul>
       <li><b>ラインブレイク</b>：テンションが100になるとラインが切れる。</li>
       <li><b>バラシ</b>：魚が暴れた時にフックが外れる。</li>
-      <li><b>スタミナ切れ</b>：スタミナ0で町に戻される。</li>
+      <li><b>スタミナ切れ</b>：スタミナ0で宿屋に戻される。</li>
     </ul>
     <h3>テンションのコツ</h3>
     <p>テンションが高いほど魚を大きく弱らせられますが、切れる危険も増えます。赤くなったら「ドラグ調整」で下げましょう。</p>
@@ -477,11 +430,11 @@ document.addEventListener('DOMContentLoaded', () => {
   $('#btn-new').onclick = async () => {
     if (hasSave() && !(await ask('セーブデータがあります。<br>はじめから遊びますか？', 'はじめから', 'やめる'))) return;
     G = newGame(); saveGame();
-    helpScreen(townScreen);
+    helpScreen(mapScreen);
   };
   $('#btn-continue').onclick = () => {
     if (!loadGame()) return;
-    if (G.spot) { spotScreen(G.spot); } else townScreen();
+    mapScreen();
   };
   // バトル中、画面タップでメッセージ早送り
   $('#b-scene').addEventListener('click', () => currentBattle && currentBattle.skip());
@@ -493,6 +446,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!b || b.disabled || b.dataset.c || b.dataset.act === 'cast' || b.dataset.act === 'boss' || b.classList.contains('buy') || b.hasAttribute('data-all')) return;
     Sound.sfx(b.matches('[data-back], .back-btn, .back') ? 'back' : 'select');
   });
+  Field.init();
   // iOS のダブルタップ拡大は CSS の touch-action: manipulation で防止
   titleScreen();
 });

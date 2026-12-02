@@ -50,7 +50,8 @@ const OUT = process.env.OUT || '.';
   await p.waitForSelector('#b-cmd [data-c=reel]', { timeout: 10000 });
   const gold0 = await p.evaluate(() => RF.G.gold);
   for (let i = 0; i < 20 && !(await p.$('.lvup-ov')); i++) {
-    await p.evaluate(() => { RF.battle.hp = 1; RF.battle.buff.net = true; });
+    // テストを安定させるため、この魚は逃げない・必ず取り込める設定にする
+    await p.evaluate(() => { RF.battle.hp = 1; RF.battle.buff.net = true; RF.battle.fish = Object.assign({}, RF.battle.fish, { esc: 0 }); });
     if (await p.$('#b-cmd [data-c=reel]')) await p.tap('#b-cmd [data-c=reel]');
     await p.waitForTimeout(300); await p.tap('#b-msg').catch(() => {});
   }

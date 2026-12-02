@@ -5,18 +5,32 @@ HTML / CSS / JavaScript のみで動作（ビルド不要）。iPhone Safari を
 
 ## ファイル構成
 
-| ファイル | 役割 |
-|---|---|
-| `index.html` | 画面の骨組み（タイトル／フィールド／バトル） |
-| `css/style.css` | 見た目（縦持ち・横持ち両対応） |
-| `js/data.js` | **数値データはすべてここ**（魚・技・装備・道具・成長・バトル調整値） |
-| `js/state.js` | プレイヤー状態、セーブ（localStorage）、能力値計算 |
-| `js/battle.js` | ターン制釣りバトル本体 |
-| `js/game.js` | 町・釣り場・ショップ・装備・図鑑などの画面 |
-| `js/audio.js` | BGM・効果音（Web Audio で合成。音源ファイルなし） |
-| `js/pixel.js` | ドット絵（タイル・人物・魚34種・戦闘背景6種）。すべてコードで描いたオリジナル |
+TypeScript + Vite。既存コードは `@ts-nocheck` の JS モジュールとして移し、段階的に TypeScript 化する。
 
-バランス調整は基本的に `js/data.js` だけを触れば済むようにしています。
+| フォルダ | 役割 |
+|---|---|
+| `src/main.ts` | 起動（セーブ読み込み → 画面開始） |
+| `src/data/content.js` | **数値データ**（魚・技・装備・道具・成長・バトル調整値） |
+| `src/core/rules.ts` | **戦闘ルールの計算式**（画面に触れない純粋な関数。自動テスト対象） |
+| `src/core/save.ts` | セーブ（2か所保存・版の自動変換・引き継ぎコード） |
+| `src/core/state.js` | プレイヤーの状態と能力値 |
+| `src/world/map.js` | マップ・建物・人物・関所・ヌシの位置 |
+| `src/field/field.js` | マップの描画・移動・会話・エンカウント |
+| `src/battle/battle.js` | ターン制バトル（進行と演出） |
+| `src/render/pixel.js` | ドット絵（タイル・人物・魚・戦闘背景） |
+| `src/ui/screens.js` | メニュー・ショップ・図鑑・設定などの画面 |
+| `src/audio/audio.js` | BGM・効果音（Web Audio で合成） |
+| `tests/` | 自動テスト（計算式・データ整合性・セーブ） |
+| `e2e/regression.cjs` | 画面の総合テスト（iPhone 相当で19項目） |
+| `.github/workflows/deploy.yml` | GitHub 保存時に テスト → ビルド → 公開 |
+
+### 開発コマンド
+```
+npm install        # 初回のみ
+npm run dev        # 開発用サーバー
+npm test           # 自動テスト
+npm run build      # 公開用ファイルを dist/ に作る
+```
 
 ## ゲームの流れ（マップ移動型）
 
@@ -35,8 +49,6 @@ HTML / CSS / JavaScript のみで動作（ビルド不要）。iPhone Safari を
 
 | ファイル | 役割 |
 |---|---|
-| `js/map.js` | マップの地形・建物・人物・関所・ヌシの位置 |
-| `js/field.js` | マップの描画・移動・会話・エンカウント |
 
 ## バトル
 

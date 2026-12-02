@@ -1,15 +1,17 @@
+// @ts-nocheck  （既存コード。段階的に TypeScript へ移行する）
+import { SPOTS } from '../data/content.js';
+import { G, byId } from '../core/state.js';
 // =============================================================
 // ROUGH FISHING ― ワールドマップ定義
 // タイル： . 草  , 花  T 木  M 山  ~ 水(浅)  w 海(深)  s 砂  = 道
 //          b 橋  k 桟橋  R 屋根  H 壁  D 入口  r 岩
 // =============================================================
-'use strict';
 
-const BLOCK = new Set(['T', 'M', '~', 'w', 'R', 'H', 'r']);
-const WATER = new Set(['~', 'w']);
+export const BLOCK = new Set(['T', 'M', '~', 'w', 'R', 'H', 'r']);
+export const WATER = new Set(['~', 'w']);
 
-function makeGrid(W, H, fill) { return [...Array(H)].map(() => Array(W).fill(fill)); }
-function painter(g) {
+export function makeGrid(W, H, fill) { return [...Array(H)].map(() => Array(W).fill(fill)); }
+export function painter(g) {
   const H = g.length, W = g[0].length;
   const set = (x, y, c) => { if (x >= 0 && y >= 0 && x < W && y < H) g[y][x] = c; };
   return {
@@ -24,7 +26,7 @@ function painter(g) {
 }
 
 // ---------- 本土 ----------
-function buildWorld() {
+export function buildWorld() {
   const W = 48, H = 40, g = makeGrid(W, H, '.'), p = painter(g);
   // 海（南）
   p.rect(0, 31, W - 1, H - 1, 'w');
@@ -87,7 +89,7 @@ function buildWorld() {
 }
 
 // ---------- 沖の島 ----------
-function buildIsland() {
+export function buildIsland() {
   const W = 26, H = 22, g = makeGrid(W, H, 'w'), p = painter(g);
   p.ellipse(13, 10, 9, 7, '~');
   p.ellipse(13, 10, 6, 4, 's');
@@ -97,13 +99,13 @@ function buildIsland() {
   return g;
 }
 
-const MAPS = {
+export const MAPS = {
   world:  { name: '本土', grid: buildWorld() },
   island: { name: '沖の大渦', grid: buildIsland() },
 };
 
 // どの釣り場か（null は町＝魚が出ない）
-function regionAt(mapId, x, y) {
+export function regionAt(mapId, x, y) {
   if (mapId === 'island') return 'ocean';
   if (y >= 26) return x <= 24 ? 'harbor' : 'rocks';
   if (x >= 31 && y <= 11) return 'valley';
@@ -111,13 +113,13 @@ function regionAt(mapId, x, y) {
   if (y <= 10) return 'stream';
   return null;
 }
-function regionName(mapId, x, y) {
+export function regionName(mapId, x, y) {
   const r = regionAt(mapId, x, y);
   return r ? byId(SPOTS, r).name : '港町ルアーナ';
 }
 
 // 建物の入口
-const DOORS = [
+export const DOORS = [
   { map: 'world', x: 5,  y: 15, name: '釣具店', action: 'shop' },
   { map: 'world', x: 17, y: 15, name: '道具屋', action: 'items' },
   { map: 'world', x: 5,  y: 21, name: '宿屋',   action: 'inn' },
@@ -125,7 +127,7 @@ const DOORS = [
 ];
 
 // 人々（gate: 通せんぼするレベル）
-const NPCS = [
+export const NPCS = [
   { map: 'world', x: 10, y: 18, look: 'elder', name: '長老',
     talk: () => ['ようこそ、港町ルアーナへ。', '水辺を歩いていると、魚の影に出くわすことがある。', '水に向かってAボタンを押せば、自分で竿を出すこともできるぞ。'] },
   { map: 'world', x: 7,  y: 16, look: 'girl', name: '娘',
@@ -153,7 +155,7 @@ const NPCS = [
 ];
 
 // ヌシの居場所（水の上）
-const BOSS_POS = {
+export const BOSS_POS = {
   stream: { map: 'world', x: 17, y: 10 },
   pond:   { map: 'world', x: 39, y: 15 },
   valley: { map: 'world', x: 41, y: 8 },
@@ -162,5 +164,5 @@ const BOSS_POS = {
   ocean:  { map: 'island', x: 13, y: 5 },
 };
 
-const START_POS = { map: 'world', x: 9, y: 18, dir: 'down' };
-const INN_POS = { map: 'world', x: 5, y: 22, dir: 'down' };
+export const START_POS = { map: 'world', x: 9, y: 18, dir: 'down' };
+export const INN_POS = { map: 'world', x: 5, y: 22, dir: 'down' };

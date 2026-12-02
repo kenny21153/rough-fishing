@@ -1,10 +1,10 @@
+// @ts-nocheck  （既存コード。段階的に TypeScript へ移行する）
 // =============================================================
 // ROUGH FISHING ― BGM・効果音（Web Audio で合成。音源ファイル不要）
 // 曲はすべてこのゲーム用のオリジナル。
 // =============================================================
-'use strict';
 
-const Sound = (() => {
+export const Sound = (() => {
   let ctx = null, master, musicBus, sfxBus, noiseBuf;
   const opt = { bgm: true, sfx: true };
   try { Object.assign(opt, JSON.parse(localStorage.getItem('roughFishing.sound') || '{}')); } catch (e) { /* noop */ }

@@ -1,11 +1,11 @@
+// @ts-nocheck  （既存コード。段階的に TypeScript へ移行する）
 // =============================================================
 // ROUGH FISHING ― ゲームデータ定義
 // 数値調整はこのファイルだけで完結するようにしています。
 // =============================================================
-'use strict';
 
 // ---- ルアーの種類 ------------------------------------------------
-const LURE_TYPES = {
+export const LURE_TYPES = {
   spoon:   'スプーン',
   spinner: 'スピナー',
   minnow:  'ミノー',
@@ -18,11 +18,11 @@ const LURE_TYPES = {
 // ---- 魚の性質タグ（釣り技との相性に使う） -------------------------
 // 回遊: 動き回る魚      警戒: 用心深い魚
 // 根魚: 底や障害物に潜む  大物: 重量級
-const FISH_TAGS = ['回遊', '警戒', '根魚', '大物'];
+export const FISH_TAGS = ['回遊', '警戒', '根魚', '大物'];
 
 // ---- 釣り場 -----------------------------------------------------
 // lv: 解放レベル / color: 背景の水の色
-const SPOTS = [
+export const SPOTS = [
   { id: 'stream', name: '村はずれの小川', lv: 1,  color: ['#6fb7c9', '#2d6f86'],
     desc: '流れのゆるやかな小川。初心者向け。' },
   { id: 'pond',   name: '鏡ヶ池',         lv: 4,  color: ['#5f9e7a', '#2b5a45'],
@@ -41,7 +41,7 @@ const SPOTS = [
 // hp:体力  res:抵抗力  pull:引きの強さ  esc:逃走率(暴れた時に外れる確率)
 // diff:釣り上げ難易度(1〜5)  w:出現しやすさ  size:[最小,最大]cm
 // likes:好きなルアー  boss:ヌシ
-const FISH = [
+export const FISH = [
   // 村はずれの小川
   { id: 'oikawa',   spot: 'stream', name: 'オイカワ',     hp: 36,  res: 1,  pull: 3,  esc: .15, diff: 1, exp: 4,    price: 20,    size: [10, 16],  w: 30, tags: ['回遊'], likes: ['spinner', 'spoon'], color: '#9fc6d8', shape: 'slim' },
   { id: 'kawamutsu',spot: 'stream', name: 'カワムツ',     hp: 45,  res: 2,  pull: 3,  esc: .15, diff: 1, exp: 5,    price: 25,    size: [12, 18],  w: 30, tags: ['警戒'], likes: ['spinner', 'minnow'], color: '#b9b07a', shape: 'slim' },
@@ -105,7 +105,7 @@ const FISH = [
 // ---- 釣り技 -----------------------------------------------------
 // pow: 威力倍率  mp: 消費集中力  acc: 成功率  good: 相性の良い魚タグ
 // ten: テンション変化  hits: 攻撃回数  effect: 特殊効果
-const SKILLS = [
+export const SKILLS = [
   { id: 'tadamaki', name: 'ただ巻き',        lv: 1,  mp: 2, pow: 1.3, acc: 95, ten: 6,   good: ['回遊'],
     desc: '一定の速さで巻く基本技。失敗しにくい。' },
   { id: 'drag',     name: 'ドラグ調整',      lv: 3,  mp: 2, pow: 0,   acc: 100, ten: -45, good: [],
@@ -127,7 +127,7 @@ const SKILLS = [
 // ---- 装備 -------------------------------------------------------
 // spot: その釣り場が解放されるとショップに並ぶ
 // ロッド  atk:攻撃力  hook:フッキング力(逃走率を下げる%)
-const RODS = [
+export const RODS = [
   { id: 'r1', name: '竹ののべ竿',         price: 0,     spot: 0, atk: 3,  hook: 0 },
   { id: 'r2', name: 'グラスロッド',       price: 400,   spot: 0, atk: 8,  hook: 5 },
   { id: 'r3', name: 'カーボンロッド',     price: 1500,  spot: 1, atk: 14, hook: 10 },
@@ -137,7 +137,7 @@ const RODS = [
   { id: 'r7', name: 'オフショアロッド 剛',price: 28000, spot: 5, atk: 42, hook: 28 },
 ];
 // リール  def:踏ん張り(スタミナ減少を軽減)  drag:毎ターンのテンション自然減少
-const REELS = [
+export const REELS = [
   { id: 'e1', name: '古びたリール',       price: 0,     spot: 0, def: 1,  drag: 3 },
   { id: 'e2', name: 'スピニング2000',     price: 350,   spot: 0, def: 4,  drag: 5 },
   { id: 'e3', name: 'スピニング3000',     price: 1300,  spot: 1, def: 8,  drag: 6 },
@@ -147,7 +147,7 @@ const REELS = [
   { id: 'e7', name: '深海ドラグ 鯨',      price: 30000, spot: 5, def: 30, drag: 15 },
 ];
 // ライン  lb:強度(魚の引きの強さと比べてテンションの上がり方が変わる)
-const LINES = [
+export const LINES = [
   { id: 'l1', name: 'ナイロン 4lb',  price: 0,     spot: 0, lb: 4 },
   { id: 'l2', name: 'ナイロン 8lb',  price: 150,   spot: 0, lb: 8 },
   { id: 'l3', name: 'フロロ 12lb',   price: 600,   spot: 1, lb: 13 },
@@ -157,7 +157,7 @@ const LINES = [
   { id: 'l7', name: 'PE 6号',        price: 25000, spot: 5, lb: 70 },
 ];
 // ルアー  type:種類  atk:攻撃力
-const LURES = [
+export const LURES = [
   { id: 'u1',  name: '小型スプーン',       price: 0,     spot: 0, type: 'spoon',   atk: 2 },
   { id: 'u2',  name: 'くるくるスピナー',   price: 100,   spot: 0, type: 'spinner', atk: 3 },
   { id: 'u3',  name: 'ストレートワーム',   price: 120,   spot: 0, type: 'worm',    atk: 3 },
@@ -176,7 +176,7 @@ const LURES = [
 ];
 
 // ---- 道具（消耗品） ----------------------------------------------
-const ITEMS = [
+export const ITEMS = [
   { id: 'onigiri', name: 'おにぎり',       price: 30,   desc: 'スタミナを40回復',          use: 'battle_field', hp: 40 },
   { id: 'bento',   name: '釣り人弁当',     price: 150,  desc: 'スタミナを150回復',         use: 'battle_field', hp: 150 },
   { id: 'coffee',  name: '缶コーヒー',     price: 60,   desc: '集中力を12回復',            use: 'battle_field', mp: 12 },
@@ -186,7 +186,7 @@ const ITEMS = [
 ];
 
 // ---- 成長 -------------------------------------------------------
-const GROWTH = {
+export const GROWTH = {
   hp:  lv => 26 + lv * 6,
   mp:  lv => 6 + lv * 2,
   str: lv => 4 + lv * 2,
@@ -197,7 +197,7 @@ const GROWTH = {
 };
 
 // ---- バトル調整値 ------------------------------------------------
-const BATTLE = {
+export const BATTLE = {
   expRate: 2.5,          // 釣り上げた時の経験値倍率（魚データの exp × この値）
   goldRate: 3,           // 釣り上げた時のお金の倍率（魚の値段 × この値）
   metalCrit: 0.12,       // レア魚に「完璧なアワセ」が出る確率（出れば一撃）

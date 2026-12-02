@@ -1,22 +1,30 @@
+// @ts-nocheck  （既存コード。段階的に TypeScript へ移行する）
+import { FISH, GROWTH, ITEMS, LINES, LURES, LURE_TYPES, REELS, RODS, SKILLS, SPOTS } from '../data/content.js';
+import { G, byId, deleteSave, fullRecover, hasSave, loadGame, resetGame, saveGame, stats, unlockedSpots } from '../core/state.js';
+import { Sound } from '../audio/audio.js';
+import { PX } from '../render/pixel.js';
+import { INN_POS, regionAt, regionName } from '../world/map.js';
+import { Field } from '../field/field.js';
+import { Battle } from '../battle/battle.js';
 // =============================================================
 // ROUGH FISHING ― 画面遷移（タイトル・町・釣り場・ショップ・図鑑など）
 // =============================================================
-'use strict';
 
-const Settings = { fast: false };
+export const Settings = { fast: false };
 try { Object.assign(Settings, JSON.parse(localStorage.getItem('roughFishing.settings') || '{}')); } catch (e) { /* noop */ }
-function saveSettings() { try { localStorage.setItem('roughFishing.settings', JSON.stringify(Settings)); } catch (e) { /* noop */ } }
+export function saveSettings() { try { localStorage.setItem('roughFishing.settings', JSON.stringify(Settings)); } catch (e) { /* noop */ } }
 
-let currentBattle = null;
-const $ = sel => document.querySelector(sel);
+export let currentBattle = null;
+export const getBattle = () => currentBattle;
+export const $ = sel => document.querySelector(sel);
 
-function showScreen(id) {
+export function showScreen(id) {
   document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id));
   window.scrollTo(0, 0);
 }
 
 // 画面内の確認ダイアログ（confirm() が使えない環境向け）
-function ask(text, yes = 'はい', no = 'いいえ') {
+export function ask(text, yes = 'はい', no = 'いいえ') {
   return new Promise(res => {
     const d = document.createElement('div');
     d.className = 'dialog';
@@ -27,7 +35,7 @@ function ask(text, yes = 'はい', no = 'いいえ') {
   });
 }
 
-function toast(html, ms = 2200) {
+export function toast(html, ms = 2200) {
   const t = document.createElement('div');
   t.className = 'toast';
   t.innerHTML = html;
@@ -36,7 +44,7 @@ function toast(html, ms = 2200) {
   setTimeout(() => t.remove(), ms + 400);
 }
 
-function headerHTML() {
+export function headerHTML() {
   const s = stats();
   const next = GROWTH.next(G.lv);
   return `<div class="hud">
@@ -49,8 +57,8 @@ function headerHTML() {
   </div>`;
 }
 
-function currentTrack() { return G.pos && regionAt(G.pos.map, G.pos.x, G.pos.y) ? 'field' : 'town'; }
-function render(html, track = currentTrack()) {
+export function currentTrack() { return G.pos && regionAt(G.pos.map, G.pos.x, G.pos.y) ? 'field' : 'town'; }
+export function render(html, track = currentTrack()) {
   Sound.music(track);
   const v = $('#view');
   v.innerHTML = html;
@@ -59,11 +67,11 @@ function render(html, track = currentTrack()) {
 }
 
 // メニュー画面の「もどる」の戻り先（建物から来たらマップ、メニューから来たらメニュー）
-let returnTo = () => mapScreen();
-const backBtn = label => `<button class="back-btn" data-back>${label || 'もどる'}</button>`;
+export let returnTo = () => mapScreen();
+export const backBtn = label => `<button class="back-btn" data-back>${label || 'もどる'}</button>`;
 
 // ---------- タイトル ----------
-function titleScreen() {
+export function titleScreen() {
   showScreen('title');
   const tf = $('#title-fish');
   if (tf && !tf.src) tf.src = PX.fishURL(byId(FISH, 'b_koi'), 5);
@@ -72,13 +80,13 @@ function titleScreen() {
 }
 
 // ---------- マップ ----------
-function mapScreen() {
+export function mapScreen() {
   returnTo = () => mapScreen();
   Field.open();
 }
 
 // ---------- メニュー（マップ上の「メニュー」ボタン） ----------
-function menuScreen() {
+export function menuScreen() {
   returnTo = () => menuScreen();
   const dexCount = Object.keys(G.dex).length;
   const v = render(`${headerHTML()}
@@ -104,8 +112,8 @@ function menuScreen() {
 }
 
 // ---------- 宿屋 ----------
-function innPrice() { return 5 + G.lv * 3; }
-function innScreen() {
+export function innPrice() { return 5 + G.lv * 3; }
+export function innScreen() {
   returnTo = () => mapScreen();
   const s = stats(), price = innPrice();
   const v = render(`${headerHTML()}
@@ -127,7 +135,7 @@ function innScreen() {
   };
 }
 
-function startBattle(fish) {
+export function startBattle(fish) {
   currentBattle = new Battle(fish, (result) => {
     currentBattle = null;
     if (result === 'exhaust') {
@@ -143,7 +151,7 @@ function startBattle(fish) {
 }
 
 // ---------- 道具（マップで使う） ----------
-function fieldItemScreen() {
+export function fieldItemScreen() {
   const s = stats();
   const usable = ITEMS.filter(it => it.use === 'battle_field' && (G.items[it.id] || 0) > 0);
   const v = render(`${headerHTML()}
@@ -172,17 +180,17 @@ function fieldItemScreen() {
 }
 
 // ---------- ショップ ----------
-const SHOP_TABS = [
+export const SHOP_TABS = [
   ['rod', 'ロッド', RODS], ['reel', 'リール', REELS], ['line', 'ライン', LINES], ['lure', 'ルアー', LURES], ['item', '道具', ITEMS],
 ];
-function gearSpec(kind, g) {
+export function gearSpec(kind, g) {
   if (kind === 'rod')  return `攻撃 +${g.atk}　フッキング ${g.hook}%`;
   if (kind === 'reel') return `踏ん張り +${g.def}　ドラグ ${g.drag}`;
   if (kind === 'line') return `強度 ${g.lb}lb`;
   if (kind === 'lure') return `${LURE_TYPES[g.type]}　攻撃 +${g.atk}`;
   return g.desc;
 }
-function shopScreen(tab) {
+export function shopScreen(tab) {
   const maxSpot = unlockedSpots().length - 1;
   const [, , list] = SHOP_TABS.find(t => t[0] === tab);
   const rows = list.filter(g => g.price > 0 && (g.spot === undefined || g.spot <= maxSpot));
@@ -223,7 +231,7 @@ function shopScreen(tab) {
 }
 
 // ---------- 魚を売る ----------
-function sellScreen() {
+export function sellScreen() {
   const total = G.cooler.reduce((s, c) => s + c.price, 0);
   const v = render(`${headerHTML()}
     <div class="panel">
@@ -255,8 +263,8 @@ function sellScreen() {
 }
 
 // ---------- 装備 ----------
-const SLOTS = [['rod', 'ロッド', RODS], ['reel', 'リール', REELS], ['line', 'ライン', LINES], ['lure', 'ルアー', LURES]];
-function equipScreen(back = () => returnTo(), open = null) {
+export const SLOTS = [['rod', 'ロッド', RODS], ['reel', 'リール', REELS], ['line', 'ライン', LINES], ['lure', 'ルアー', LURES]];
+export function equipScreen(back = () => returnTo(), open = null) {
   const s = stats();
   const v = render(`${headerHTML()}
     <div class="panel">
@@ -296,9 +304,9 @@ function equipScreen(back = () => returnTo(), open = null) {
 }
 
 // ---------- 図鑑 ----------
-function stars(n, max = 5) { return '★'.repeat(n) + '<span class="dim">' + '★'.repeat(max - n) + '</span>'; }
-function rank(v, steps) { let r = 1; for (const s of steps) if (v >= s) r++; return Math.min(5, r); }
-function dexScreen(detail = null) {
+export function stars(n, max = 5) { return '★'.repeat(n) + '<span class="dim">' + '★'.repeat(max - n) + '</span>'; }
+export function rank(v, steps) { let r = 1; for (const s of steps) if (v >= s) r++; return Math.min(5, r); }
+export function dexScreen(detail = null) {
   if (detail) return dexDetail(detail);
   const total = FISH.length, got = Object.keys(G.dex).length;
   const v = render(`${headerHTML()}
@@ -321,7 +329,7 @@ function dexScreen(detail = null) {
     const b = e.target.closest('[data-id]'); if (b && !b.disabled) dexDetail(b.dataset.id);
   };
 }
-function dexDetail(id) {
+export function dexDetail(id) {
   const f = byId(FISH, id), d = G.dex[id];
   const v = render(`${headerHTML()}
     <div class="panel dex-detail">
@@ -346,7 +354,7 @@ function dexDetail(id) {
 }
 
 // ---------- 記録 ----------
-function statusScreen() {
+export function statusScreen() {
   const s = stats();
   const v = render(`${headerHTML()}
     <div class="panel">
@@ -372,7 +380,7 @@ function statusScreen() {
 }
 
 // ---------- 設定 ----------
-function settingsScreen() {
+export function settingsScreen() {
   const v = render(`${headerHTML()}
     <div class="panel">
       <h2>設定</h2>
@@ -391,11 +399,11 @@ function settingsScreen() {
     if (b.dataset.s === 'bgm' || b.dataset.s === 'sfx') { Sound.toggle(b.dataset.s); return settingsScreen(); }
     if (b.dataset.s === 'fast') { Settings.fast = !Settings.fast; saveSettings(); settingsScreen(); }
     if (b.dataset.s === 'help') helpScreen(settingsScreen);
-    if (b.dataset.s === 'reset') ask('本当にセーブデータを消しますか？', '消す', 'やめる').then(ok => { if (ok) { deleteSave(); G = newGame(); titleScreen(); } });
+    if (b.dataset.s === 'reset') ask('本当にセーブデータを消しますか？', '消す', 'やめる').then(ok => { if (ok) { deleteSave(); resetGame(); titleScreen(); } });
   };
 }
 
-function helpScreen(back) {
+export function helpScreen(back) {
   const v = render(`<div class="panel help">
     <h2>遊び方</h2>
     <h3>マップ</h3>
@@ -431,10 +439,10 @@ function helpScreen(back) {
 }
 
 // ---------- 起動 ----------
-document.addEventListener('DOMContentLoaded', () => {
+export function boot() {
   $('#btn-new').onclick = async () => {
     if (hasSave() && !(await ask('セーブデータがあります。<br>はじめから遊びますか？', 'はじめから', 'やめる'))) return;
-    G = newGame(); saveGame();
+    resetGame(); saveGame();
     helpScreen(mapScreen);
   };
   $('#btn-continue').onclick = () => {
@@ -455,4 +463,4 @@ document.addEventListener('DOMContentLoaded', () => {
   Field.init();
   // iOS のダブルタップ拡大は CSS の touch-action: manipulation で防止
   titleScreen();
-});
+}

@@ -1,10 +1,11 @@
+// @ts-nocheck  （既存コード。段階的に TypeScript へ移行する）
+import { SPOTS } from '../data/content.js';
 // =============================================================
 // ROUGH FISHING ― ドット絵（すべてこのゲームのオリジナル）
 // 1文字 = 1ドット。'.' は透明。パレットで色を割り当てる。
 // =============================================================
-'use strict';
 
-const PX = (() => {
+export const PX = (() => {
   // ---------- 共通 ----------
   function canvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
   function hex(h) { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; }

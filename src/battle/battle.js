@@ -1,10 +1,15 @@
+// @ts-nocheck  （既存コード。段階的に TypeScript へ移行する）
+import { BATTLE, GROWTH, ITEMS, LURES, LURE_TYPES, SPOTS } from '../data/content.js';
+import { G, byId, clamp, fishPrice, gainExp, learnedSkills, rand, rollSize, saveGame, stats } from '../core/state.js';
+import { Sound } from '../audio/audio.js';
+import { PX } from '../render/pixel.js';
+import { Settings, showScreen } from '../ui/screens.js';
 // =============================================================
 // ROUGH FISHING ― ターン制釣りバトル
 // =============================================================
-'use strict';
 
 // ---------- バトル本体 ---------------------------------------------
-class Battle {
+export class Battle {
   constructor(fish, onEnd) {
     this.fish = fish;
     this.onEnd = onEnd;

@@ -1,9 +1,14 @@
+// @ts-nocheck  （既存コード。段階的に TypeScript へ移行する）
+import { G, bossReady, clamp, pickFish, saveGame, spotBoss, stats } from '../core/state.js';
+import { Sound } from '../audio/audio.js';
+import { PX } from '../render/pixel.js';
+import { BLOCK, BOSS_POS, DOORS, MAPS, NPCS, START_POS, WATER, regionAt, regionName } from '../world/map.js';
+import { ask, dexScreen, innScreen, menuScreen, shopScreen, showScreen, startBattle } from '../ui/screens.js';
 // =============================================================
 // ROUGH FISHING ― マップ移動（描画・操作・会話・エンカウント）
 // =============================================================
-'use strict';
 
-const Field = (() => {
+export const Field = (() => {
   const VIEW_TILES = 10;          // 横に見えるマス数（縦持ち時）
   const STEP_MS = 170;            // 1マス歩く時間
   const ENCOUNTER_SHORE = 1 / 4;  // 水に接したマスの遭遇率

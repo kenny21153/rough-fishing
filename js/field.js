@@ -199,7 +199,7 @@ const Field = (() => {
     G.pos = { map: d.map, x: d.x, y: d.y + 1, dir: 'down' };
     saveGame();
     Sound.sfx('select');
-    ({ shop: () => shopScreen('rod'), sell: sellScreen, inn: innScreen, dex: () => dexScreen() })[d.action]();
+    ({ shop: () => shopScreen('rod'), items: () => shopScreen('item'), inn: innScreen, dex: () => dexScreen() })[d.action]();
   }
 
   // ---------- 会話ウィンドウ ----------

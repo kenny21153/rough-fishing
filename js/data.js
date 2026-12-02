@@ -181,12 +181,14 @@ const GROWTH = {
   str: lv => 4 + lv * 2,
   def: lv => Math.floor(lv / 2),
   // 次のレベルまでに必要な経験値
-  next: lv => Math.floor(12 * Math.pow(lv, 1.5) + 4 * lv),
+  next: lv => Math.floor(12 * Math.pow(lv, 1.35) + 4 * lv),
   maxLv: 30,
 };
 
 // ---- バトル調整値 ------------------------------------------------
 const BATTLE = {
+  expRate: 2.5,          // 釣り上げた時の経験値倍率（魚データの exp × この値）
+  goldRate: 3,           // 釣り上げた時のお金の倍率（魚の値段 × この値）
   breakAt: 100,          // テンションがこの値に達するとラインブレイク
   reelTension: 8,        // 「釣る」で上がるテンション
   tensionBonusDiv: 160,  // テンションによるダメージ補正（1 + テンション/この値）

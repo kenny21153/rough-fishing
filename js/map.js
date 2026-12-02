@@ -119,7 +119,7 @@ function regionName(mapId, x, y) {
 // 建物の入口
 const DOORS = [
   { map: 'world', x: 5,  y: 15, name: '釣具店', action: 'shop' },
-  { map: 'world', x: 17, y: 15, name: '魚屋',   action: 'sell' },
+  { map: 'world', x: 17, y: 15, name: '道具屋', action: 'items' },
   { map: 'world', x: 5,  y: 21, name: '宿屋',   action: 'inn' },
   { map: 'world', x: 22, y: 21, name: '図鑑館', action: 'dex' },
 ];

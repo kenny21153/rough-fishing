@@ -28,14 +28,26 @@ const Sound = (() => {
         // iOS の初回無音対策
         const b = ctx.createBufferSource(); b.buffer = ctx.createBuffer(1, 1, 22050); b.connect(ctx.destination); b.start(0);
       }
-      if (ctx.state !== 'running') ctx.resume().catch(() => {});
-      if (wanted && !playing) startMusic(wanted);
+      if (ctx.state !== 'running') {
+        const old = ctx;
+        ctx.resume().then(() => { if (wanted) startMusic(wanted); }).catch(() => {
+          // iPhone で再開できなくなった場合は作り直す
+          if (ctx === old) { try { old.close(); } catch (e) { /* noop */ } ctx = null; unlock(); }
+        });
+      }
+      if (wanted && playing !== wanted) startMusic(wanted);
     } catch (e) { /* 音が出せない環境ではゲームだけ動かす */ }
   }
   document.addEventListener('visibilitychange', () => {
     if (!ctx) return;
-    if (document.hidden) ctx.suspend().catch(() => {}); else ctx.resume().catch(() => {});
+    if (document.hidden) ctx.suspend().catch(() => {});
+    else ctx.resume().then(() => { if (wanted) startMusic(wanted); }).catch(() => {});
   });
+  // 見張り役：1秒ごとに「鳴っているはずの曲」が止まっていないか確認して復帰させる
+  setInterval(() => {
+    if (!ctx || !wanted || ctx.state !== 'running') return;
+    if (playing !== wanted || !timer) startMusic(wanted);
+  }, 1000);
 
   // ---- 音の部品 ----
   const NOTE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
@@ -97,7 +109,14 @@ const Sound = (() => {
       mel.forEach(([n, d, l]) => { tone(sfxBus, freq(n), t + d, l, { vol: 0.13 }); tone(sfxBus, freq(n) / 2, t + d, l, { type: 'triangle', vol: 0.12 }); });
     },
     levelup: t => {
-      ['G4', 'C5', 'E5', 'G5', 'E5', 'G5', 'C6'].forEach((n, i) => tone(sfxBus, freq(n), t + i * 0.09, i === 6 ? 0.5 : 0.1, { vol: 0.12, type: i % 2 ? 'square' : 'triangle' }));
+      // 駆け上がり → 和音で締める（約2秒）
+      ['C5', 'D5', 'E5', 'G5', 'A5', 'C6', 'D6', 'E6'].forEach((n, i) => tone(sfxBus, freq(n), t + i * 0.06, 0.09, { vol: 0.1, type: 'square' }));
+      const t2 = t + 0.6;
+      [['C5', 'E5', 'G5', 'C6'], ['D5', 'F5', 'A5', 'D6'], ['E5', 'G5', 'B5', 'E6']].forEach((ch, k) =>
+        ch.forEach(n => tone(sfxBus, freq(n), t2 + k * 0.22, k === 2 ? 0.9 : 0.18, { vol: 0.07, type: k === 2 ? 'triangle' : 'square', r: k === 2 ? 0.5 : 0.06 })));
+      tone(sfxBus, freq('C3'), t2, 0.3, { type: 'triangle', vol: 0.18 });
+      tone(sfxBus, freq('E3'), t2 + 0.44, 1.0, { type: 'triangle', vol: 0.18, r: 0.5 });
+      for (let i = 0; i < 6; i++) tone(sfxBus, 2000 + i * 300, t2 + 0.5 + i * 0.07, 0.08, { type: 'sine', vol: 0.05 });
     },
     boss:   t => { [0, 0.25, 0.5].forEach(d => tone(sfxBus, 65, t + d, 0.22, { type: 'sawtooth', vol: 0.25, slide: 0.7 })); noise(sfxBus, t, 0.8, { vol: 0.2, hp: 60, lp: 600 }); },
   };
@@ -157,6 +176,8 @@ const Sound = (() => {
   function schedule() {
     const tr = TRACKS[playing]; if (!tr || !ctx) return;
     const dt = 60 / tr.bpm / 2; // 8分音符
+    // 処理が大きく遅れたら、溜まった音をまとめて鳴らさずに今から再開する
+    if (nextT < ctx.currentTime - 0.3) nextT = ctx.currentTime + 0.05;
     while (nextT < ctx.currentTime + 0.15) {
       if (opt.bgm) playStep(tr, step, nextT, dt);
       step = (step + 1) % tr.mel.length;

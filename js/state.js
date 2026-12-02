@@ -40,6 +40,8 @@ function loadGame() {
     const data = JSON.parse(raw);
     G = Object.assign(newGame(), data);
     if (!G.pos || !MAPS[G.pos.map]) G.pos = Object.assign({}, START_POS);
+    // 旧バージョンのクーラーボックスの魚はお金に換える
+    if (G.cooler && G.cooler.length) { G.gold += G.cooler.reduce((a, c) => a + c.price, 0); G.cooler = []; }
     delete G.spot;
     return true;
   } catch (e) { return false; }

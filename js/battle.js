@@ -505,23 +505,55 @@ class Battle {
     const isNew = !prev;
     const isRecord = prev && this.size > prev.max;
     G.dex[f.id] = { count: (prev ? prev.count : 0) + 1, max: Math.max(prev ? prev.max : 0, this.size) };
-    G.cooler.push({ id: f.id, size: this.size, price });
     G.stats.caught++;
+    const exp = Math.round(f.exp * BATTLE.expRate);
+    const gold = Math.round(price * BATTLE.goldRate);
     await this.say(`サイズ <b>${this.size}cm</b>${isRecord ? '　<span class="good">自己記録更新！</span>' : ''}`);
     if (isNew) await this.say(`<span class="good">図鑑に登録された！</span>`);
-    await this.say(`経験値 <b>${f.exp}</b> を手に入れた。`);
-    const ups = gainExp(f.exp);
-    for (const u of ups) {
-      this.refresh();
-      this.anim('root', 'levelup', 900);
-      Sound.sfx('levelup');
-      await this.say(`<span class="lvup">レベルが ${u.lv} に上がった！</span>`, 800);
-      await this.say(`スタミナ +${u.hp}　集中力 +${u.mp}　腕力 +${u.str}`);
-      for (const sk of u.skills) await this.say(`釣り技 <b>${sk.name}</b> をおぼえた！`, 800);
-      for (const sp of u.spots) await this.say(`新しい釣り場 <b>${sp.name}</b> へ行けるようになった！`, 800);
-    }
+    G.gold += gold;
+    Sound.sfx('coin');
+    this.popup('+' + gold + 'G', 'gold');
+    await this.say(`経験値 <b>${exp}</b> と <b>${gold}G</b> を手に入れた！`, 800);
+    const before = { lv: G.lv };
+    const ups = gainExp(exp);
+    this.refresh();
+    if (ups.length) await this.showLevelUp(before.lv, ups);
     if (f.boss && isNew) await this.say(`<span class="lvup">ヌシを釣り上げた！ この地で語り継がれるだろう。</span>`, 1000);
     this.finish('win');
+  }
+
+  // レベルアップの演出（画面中央に大きく表示。タップで閉じる）
+  showLevelUp(fromLv, ups) {
+    const last = ups[ups.length - 1];
+    const sum = k => ups.reduce((a, u) => a + u[k], 0);
+    const skills = ups.flatMap(u => u.skills), spots = ups.flatMap(u => u.spots);
+    const s = stats();
+    Sound.sfx('levelup');
+    this.anim('root', 'levelup', 900);
+    const ov = document.createElement('div');
+    ov.className = 'lvup-ov';
+    ov.innerHTML = `
+      <div class="lvup-rays"></div>
+      <div class="lvup-card">
+        <div class="lvup-title">LEVEL UP!</div>
+        <div class="lvup-lv">Lv ${fromLv}<span>▶</span><b>${last.lv}</b></div>
+        <ul class="lvup-stats">
+          <li><span>スタミナ</span><b>+${sum('hp')}</b><em>${s.maxHp}</em></li>
+          <li><span>集中力</span><b>+${sum('mp')}</b><em>${s.maxMp}</em></li>
+          <li><span>腕力</span><b>+${sum('str')}</b><em>${GROWTH.str(G.lv)}</em></li>
+        </ul>
+        ${skills.map(k => `<div class="lvup-new"><small>新しい釣り技をおぼえた！</small><b>${k.name}</b><span>${k.desc}</span></div>`).join('')}
+        ${spots.map(k => `<div class="lvup-new spot"><small>新しい釣り場へ行けるようになった！</small><b>${k.name}</b><span>${k.id === 'ocean' ? '港の桟橋の船長' : '関所の番人'}に話しかけよう</span></div>`).join('')}
+        <p class="lvup-tap">タップして続ける</p>
+      </div>
+      ${Array.from({ length: 18 }, (_, i) => `<i class="spark" style="--x:${Math.round(Math.cos(i / 18 * 6.283) * 160)}px;--y:${Math.round(Math.sin(i / 18 * 6.283) * 220)}px;--d:${(i % 6) * 0.05}s"></i>`).join('')}`;
+    document.body.appendChild(ov);
+    return new Promise(res => {
+      setTimeout(() => {
+        ov.classList.add('ready');
+        ov.addEventListener('click', () => { ov.classList.add('out'); setTimeout(() => ov.remove(), 250); Sound.sfx('select'); res(); }, { once: true });
+      }, 900);
+    });
   }
 
   finish(result) {

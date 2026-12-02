@@ -105,6 +105,7 @@ class Battle {
     this.el.cmd.innerHTML = '';
     this.refresh();
     showScreen('battle');
+    Sound.music(f.boss ? 'boss' : 'battle');
     if (f.boss) {
       await this.say(`水面が大きく盛り上がった……！`);
       await this.say(`<b>${f.name}</b> があらわれた！`);
@@ -287,6 +288,7 @@ class Battle {
     this.turn++;
 
     if (a.type === 'flee') {
+      Sound.stopMusic();
       await this.say(`ラインを緩めて、${this.fish.name}を逃がした。`);
       return this.finish('flee');
     }
@@ -326,6 +328,7 @@ class Battle {
 
   async playerAttack(sk) {
     const f = this.fish, s = stats();
+    Sound.sfx('reel');
     if (sk.name) await this.say(`<b>${sk.name}</b>！`, 420);
     else await this.say(`リールを巻いた！`, 380);
 
@@ -334,6 +337,7 @@ class Battle {
       this.tension = Math.max(0, this.tension + sk.ten);
       this.refresh();
       this.popup('テンション↓', 'info');
+      Sound.sfx('drag');
       await this.say(`ドラグを緩めた。ラインの張りがやわらいだ。`);
       return;
     }
@@ -344,6 +348,7 @@ class Battle {
         this.tension = clamp(this.tension + sk.ten / 2, 0, 999);
         this.refresh();
         this.popup('MISS', 'miss');
+        Sound.sfx('miss');
         await this.say(`しかし、${f.name}にかわされた！`);
         continue;
       }
@@ -362,6 +367,7 @@ class Battle {
       this.hp = Math.max(0, this.hp - dmg);
       this.anim('fish', 'hit');
       this.popup(dmg, crit ? 'crit' : 'dmg');
+      Sound.sfx(crit ? 'crit' : 'hit');
       this.refresh();
       if (crit) await this.say(`完璧なアワセ！`, 420);
       if (skillGood) await this.say(`${f.name}が大きく反応した！`, 420);
@@ -375,6 +381,7 @@ class Battle {
     G.items[it.id]--;
     const s = stats();
     await this.say(`<b>${it.name}</b> を使った！`, 420);
+    if (it.hp || it.mp) Sound.sfx('heal'); else Sound.sfx('hit_on');
     if (it.hp) { const v = Math.min(it.hp, s.maxHp - G.hp); G.hp += v; this.refresh(); this.popup('+' + v, 'heal'); await this.say(`スタミナが ${v} 回復した。`); }
     if (it.mp) { const v = Math.min(it.mp, s.maxMp - G.mp); G.mp += v; this.refresh(); await this.say(`集中力が ${v} 回復した。`); }
     if (it.effect === 'hook') { this.buff.hook = true; await this.say(`フックががっちり掛かった！ 外れにくくなった。`); }
@@ -408,6 +415,7 @@ class Battle {
       this.anim('fish', rage ? 'rage' : 'tug');
       this.anim('root', 'shake');
       this.popup('-' + d, 'hurt');
+      Sound.sfx('hurt');
       this.refresh();
       await this.say(rage ? `${f.name}が猛然と突っ込んできた！` : `${f.name}が強く引いた！`, 420);
       await this.say(`スタミナが <b>${d}</b> 減った。`);
@@ -416,16 +424,19 @@ class Battle {
       this.tension += BATTLE.runTension * ratio * rand(0.8, 1.2);
       G.hp = Math.max(0, G.hp - d);
       this.anim('fish', 'run');
+      Sound.sfx('run');
       this.refresh();
       await this.say(`${f.name}が一気に走った！ ラインが引き出される！`, 420);
       await this.say(`スタミナが <b>${d}</b> 減った。`);
     } else if (act === 'thrash') {
       const jump = f.tags.includes('回遊') || !f.tags.includes('根魚');
       this.anim('fish', jump ? 'jump' : 'dive', 700);
+      Sound.sfx('splash');
       await this.say(jump ? `${f.name}が水面で激しく暴れた！` : `${f.name}が障害物に潜り込もうとしている！`, 500);
       const hpR = this.hp / this.maxHp;
       const p = f.esc * (0.25 + 0.5 * hpR + (hpR < 0.3 ? 0.2 : 0)) * (1 - s.hook / 100) * (this.buff.hook ? 0.5 : 1);
       if (Math.random() < p) {
+        Sound.stopMusic(); Sound.sfx('escape');
         await this.say(`……フッと手応えが消えた。`);
         await this.say(`<b>${f.name}</b> に逃げられてしまった！`);
         return this.finish('escape');
@@ -436,12 +447,14 @@ class Battle {
     } else {
       this.tension = Math.max(0, this.tension - 10);
       this.hp = Math.min(this.maxHp, this.hp + Math.round(this.maxHp * 0.04));
+      Sound.sfx('rest');
       this.refresh();
       await this.say(`${f.name}の動きが止まった。息を整えている……`);
     }
 
     if (await this.checkBreak()) return true;
     if (G.hp <= 0) {
+      Sound.stopMusic(); Sound.sfx('escape');
       await this.say(`腕が限界だ……竿を握っていられない！`);
       await this.say(`<b>${f.name}</b> に逃げられてしまった。`);
       return this.finish('exhaust');
@@ -455,6 +468,7 @@ class Battle {
     this.refresh();
     this.anim('root', 'flash', 500);
     this.popup('BREAK!', 'crit');
+    Sound.stopMusic(); Sound.sfx('snap');
     await this.say(`<b>プツン！</b> ラインが切れてしまった！`, 800);
     await this.say(`テンションの上げすぎに注意しよう。`);
     this.finish('break');
@@ -473,6 +487,7 @@ class Battle {
     this.hp = Math.round(this.maxHp * 0.2);
     this.tension += 15;
     this.anim('fish', 'jump', 700);
+    Sound.sfx('splash');
     this.refresh();
     await this.say(`取り込み失敗！ ${f.name}が最後の力で暴れた！`);
     return false;
@@ -482,6 +497,8 @@ class Battle {
     const f = this.fish;
     const price = fishPrice(f, this.size);
     this.anim('fish', 'landed', 900);
+    Sound.stopMusic(); Sound.sfx('splash');
+    setTimeout(() => Sound.sfx('fanfare'), 350);
     this.el.line.style.opacity = 0;
     await this.say(`<b>${f.name}</b> を釣り上げた！`, 700);
     const prev = G.dex[f.id];
@@ -497,6 +514,7 @@ class Battle {
     for (const u of ups) {
       this.refresh();
       this.anim('root', 'levelup', 900);
+      Sound.sfx('levelup');
       await this.say(`<span class="lvup">レベルが ${u.lv} に上がった！</span>`, 800);
       await this.say(`スタミナ +${u.hp}　集中力 +${u.mp}　腕力 +${u.str}`);
       for (const sk of u.skills) await this.say(`釣り技 <b>${sk.name}</b> をおぼえた！`, 800);

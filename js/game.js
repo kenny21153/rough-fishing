@@ -49,7 +49,8 @@ function headerHTML() {
   </div>`;
 }
 
-function render(html) {
+function render(html, track = G.spot ? 'field' : 'town') {
+  Sound.music(track);
   const v = $('#view');
   v.innerHTML = html;
   showScreen('field');
@@ -59,6 +60,7 @@ function render(html) {
 // ---------- タイトル ----------
 function titleScreen() {
   showScreen('title');
+  Sound.music('town');
   $('#btn-continue').disabled = !hasSave();
 }
 
@@ -168,9 +170,12 @@ function castAnimation(isBoss) {
   return new Promise(res => {
     const bob = $('#bobber'), rip = $('#ripple');
     bob.classList.add('cast');
+    Sound.sfx('cast');
+    setTimeout(() => Sound.sfx('plop'), 520);
     const wait = isBoss ? 1600 : 700 + Math.random() * 900;
-    setTimeout(() => { bob.classList.add('bite'); rip.classList.add('on'); }, wait);
+    setTimeout(() => { bob.classList.add('bite'); rip.classList.add('on'); Sound.sfx('bite'); }, wait);
     setTimeout(() => {
+      Sound.sfx(isBoss ? 'boss' : 'hit_on');
       const f = $('#flash');
       f.textContent = isBoss ? '!!' : '!';
       f.className = 'flash on' + (isBoss ? ' boss' : '');
@@ -213,6 +218,7 @@ function fieldItemScreen(spotId) {
     G.items[it.id]--;
     if (it.hp) G.hp = Math.min(s.maxHp, G.hp + it.hp);
     if (it.mp) G.mp = Math.min(s.maxMp, G.mp + it.mp);
+    Sound.sfx('heal');
     saveGame();
     toast(`${it.name}を使った。`);
     fieldItemScreen(spotId);
@@ -259,6 +265,7 @@ function shopScreen(tab) {
     const g = byId(list, b.dataset.id);
     if (G.gold < g.price) return;
     G.gold -= g.price;
+    Sound.sfx('coin');
     if (tab === 'item') { G.items[g.id] = (G.items[g.id] || 0) + 1; toast(`${g.name}を買った。`); }
     else {
       G.owned[tab].push(g.id);
@@ -289,13 +296,13 @@ function sellScreen() {
   v.onclick = e => {
     if (e.target.closest('[data-back]')) return townScreen();
     if (e.target.closest('[data-all]')) {
-      G.gold += total; G.cooler = []; saveGame();
+      G.gold += total; G.cooler = []; saveGame(); Sound.sfx('coin');
       toast(`${total.toLocaleString()}G で売れた！`);
       return sellScreen();
     }
     const b = e.target.closest('[data-i]'); if (!b) return;
     const c = G.cooler.splice(+b.dataset.i, 1)[0];
-    G.gold += c.price; saveGame();
+    G.gold += c.price; saveGame(); Sound.sfx('coin');
     toast(`${c.price.toLocaleString()}G で売れた。`);
     sellScreen();
   };
@@ -423,6 +430,8 @@ function settingsScreen() {
     <div class="panel">
       <h2>設定</h2>
       <div class="menu">
+        <button data-s="bgm">BGM：${Sound.opt.bgm ? 'ON' : 'OFF'}</button>
+        <button data-s="sfx">効果音：${Sound.opt.sfx ? 'ON' : 'OFF'}</button>
         <button data-s="fast">メッセージ速度：${Settings.fast ? 'はやい' : 'ふつう'}</button>
         <button data-s="help">遊び方</button>
         <button data-s="reset" class="danger">セーブデータを消す</button>
@@ -432,6 +441,7 @@ function settingsScreen() {
   v.onclick = e => {
     if (e.target.closest('[data-back]')) return townScreen();
     const b = e.target.closest('[data-s]'); if (!b) return;
+    if (b.dataset.s === 'bgm' || b.dataset.s === 'sfx') { Sound.toggle(b.dataset.s); return settingsScreen(); }
     if (b.dataset.s === 'fast') { Settings.fast = !Settings.fast; saveSettings(); settingsScreen(); }
     if (b.dataset.s === 'help') helpScreen(settingsScreen);
     if (b.dataset.s === 'reset') ask('本当にセーブデータを消しますか？', '消す', 'やめる').then(ok => { if (ok) { deleteSave(); G = newGame(); titleScreen(); } });
@@ -476,6 +486,13 @@ document.addEventListener('DOMContentLoaded', () => {
   // バトル中、画面タップでメッセージ早送り
   $('#b-scene').addEventListener('click', () => currentBattle && currentBattle.skip());
   $('#b-msg').addEventListener('click', () => currentBattle && currentBattle.skip());
+  // 音：最初のタップで有効化（iPhone の制約）。ボタンを押すたびに軽い決定音
+  ['pointerdown', 'touchend', 'click'].forEach(ev => document.addEventListener(ev, Sound.unlock, { passive: true }));
+  document.addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b || b.disabled || b.dataset.c || b.dataset.act === 'cast' || b.dataset.act === 'boss' || b.classList.contains('buy') || b.hasAttribute('data-all')) return;
+    Sound.sfx(b.matches('[data-back], .back-btn, .back') ? 'back' : 'select');
+  });
   // iOS のダブルタップ拡大は CSS の touch-action: manipulation で防止
   titleScreen();
 });

@@ -1,4 +1,5 @@
 // @ts-nocheck  （既存コード。段階的に TypeScript へ移行する）
+import { nextExp } from '../core/rules.ts';
 // =============================================================
 // ROUGH FISHING ― ゲームデータ定義
 // 数値調整はこのファイルだけで完結するようにしています。
@@ -192,7 +193,7 @@ export const GROWTH = {
   str: lv => 4 + lv * 2,
   def: lv => Math.floor(lv / 2),
   // 次のレベルまでに必要な経験値
-  next: lv => Math.floor(12 * Math.pow(lv, 1.35) + 4 * lv),
+  next: nextExp,
   maxLv: 30,
 };
 

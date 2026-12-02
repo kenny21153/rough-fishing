@@ -1,6 +1,7 @@
 // @ts-nocheck  （既存コード。段階的に TypeScript へ移行する）
 import { BATTLE, GROWTH, ITEMS, LURES, LURE_TYPES, SPOTS } from '../data/content.js';
 import { G, byId, clamp, fishPrice, gainExp, learnedSkills, rand, rollSize, saveGame, stats } from '../core/state.js';
+import { attackDamage, staminaLoss, tensionGain, escapeChance, landingChance, rewards } from '../core/rules.ts';
 import { Sound } from '../audio/audio.js';
 import { PX } from '../render/pixel.js';
 import { Settings, showScreen } from '../ui/screens.js';
@@ -384,19 +385,10 @@ export class Battle {
         await this.say(`しかし、${f.name}にかわされた！`);
         continue;
       }
-      let dmg = s.atk * sk.pow * rand(0.88, 1.12) - f.res * 0.5;
-      dmg = Math.max(1, dmg);
-      const lureLike = f.likes.includes(s.lureType);
-      const skillGood = sk.good.some(t => f.tags.includes(t));
-      if (lureLike) dmg *= BATTLE.lureLikeBonus;
-      if (skillGood) dmg *= BATTLE.skillGoodBonus;
-      dmg *= 1 + this.tension / BATTLE.tensionBonusDiv;
-      const crit = Math.random() < (f.metal ? BATTLE.metalCrit : 0.06);
-      if (crit) dmg *= 1.8;
-      dmg = Math.max(1, Math.round(dmg));
+      const { dmg, crit, skillGood, deflected } = attackDamage(
+        { atk: s.atk, pow: sk.pow, good: sk.good, lureType: s.lureType, tension: this.tension, fishHp: this.hp }, f, BATTLE);
       // レア魚：会心なら一撃、それ以外は 0〜1 しか通らない
-      if (f.metal) dmg = crit ? this.hp : (Math.random() < .55 ? 1 : 0);
-      if (f.metal && dmg === 0) {
+      if (deflected) {
         this.tension = clamp(this.tension + sk.ten / 2, 0, 999);
         this.anim('fish', 'tug'); this.popup('0', 'miss'); Sound.sfx('miss'); this.refresh();
         await this.say(`${f.name}の鱗にはじかれた！`);
@@ -451,13 +443,12 @@ export class Battle {
     }
     const act = f.metal ? (Math.random() < .5 ? 'rest' : 'pull') : this.pickFishAction();
     this.buff.calm = false;
-    const ratio = clamp(f.pull / s.lb, 0.3, 2.5);
-    const stamina = mult => Math.max(1, Math.round(f.pull * mult * rand(0.8, 1.2) - s.def));
+    const stamina = mult => staminaLoss(f.pull, mult, s.def);
 
     if (act === 'pull' || act === 'rage') {
       const rage = act === 'rage';
       const d = stamina(rage ? 1.5 : 1);
-      this.tension += BATTLE.pullTension * ratio * rand(0.8, 1.2) * (rage ? 1.3 : 1);
+      this.tension += tensionGain(rage ? 'rage' : 'pull', f.pull, s.lb, BATTLE);
       G.hp = Math.max(0, G.hp - d);
       this.anim('fish', rage ? 'rage' : 'tug');
       this.anim('root', 'shake');
@@ -468,7 +459,7 @@ export class Battle {
       await this.say(`スタミナが <b>${d}</b> 減った。`);
     } else if (act === 'run') {
       const d = stamina(0.5);
-      this.tension += BATTLE.runTension * ratio * rand(0.8, 1.2);
+      this.tension += tensionGain('run', f.pull, s.lb, BATTLE);
       G.hp = Math.max(0, G.hp - d);
       this.anim('fish', 'run');
       Sound.sfx('run');
@@ -481,7 +472,7 @@ export class Battle {
       Sound.sfx('splash');
       await this.say(jump ? `${f.name}が水面で激しく暴れた！` : `${f.name}が障害物に潜り込もうとしている！`, 500);
       const hpR = this.hp / this.maxHp;
-      const p = f.esc * (0.25 + 0.5 * hpR + (hpR < 0.3 ? 0.2 : 0)) * (1 - s.hook / 100) * (this.buff.hook ? 0.5 : 1);
+      const p = escapeChance(f, hpR, s.hook, this.buff.hook);
       if (Math.random() < p) {
         Sound.stopMusic(); Sound.sfx('escape');
         await this.say(`……フッと手応えが消えた。`);
@@ -526,7 +517,7 @@ export class Battle {
     const f = this.fish;
     await this.say(`${f.name}が弱ってきた！ 取り込みにかかる……`, 700);
     const spotLv = byId(SPOTS, f.spot).lv;
-    const p = this.buff.net ? 1 : clamp(1.12 - f.diff * 0.12 + (G.lv - spotLv) * 0.01, 0.4, 1);
+    const p = landingChance(f.diff, G.lv, spotLv, this.buff.net);
     if (Math.random() < p) {
       await this.win();
       return true;
@@ -553,8 +544,7 @@ export class Battle {
     const isRecord = prev && this.size > prev.max;
     G.dex[f.id] = { count: (prev ? prev.count : 0) + 1, max: Math.max(prev ? prev.max : 0, this.size) };
     G.stats.caught++;
-    const exp = Math.round(f.exp * BATTLE.expRate);
-    const gold = Math.round(price * BATTLE.goldRate);
+    const { exp, gold } = rewards(f, price, BATTLE);
     await this.say(`サイズ <b>${this.size}cm</b>${isRecord ? '　<span class="good">自己記録更新！</span>' : ''}`);
     if (isNew) await this.say(`<span class="good">図鑑に登録された！</span>`);
     G.gold += gold;

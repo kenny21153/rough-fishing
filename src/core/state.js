@@ -117,16 +117,7 @@ export function gainExp(n) {
 }
 
 // 魚のサイズを決める（大きいほど出にくい）
-export function rollSize(fish) {
-  const [a, b] = fish.size;
-  const t = Math.pow(Math.random(), 1.6);
-  return Math.round((a + (b - a) * t) * 10) / 10;
-}
-export function fishPrice(fish, size) {
-  const [a, b] = fish.size;
-  const ratio = (size - a) / Math.max(1, b - a);
-  return Math.round(fish.price * (0.75 + ratio * 0.75));
-}
+export { rollSize, fishPrice } from './rules.ts';
 
 // 釣り場の魚・ヌシ挑戦条件
 // 図鑑・ヌシ条件の対象（レア魚は含めない）

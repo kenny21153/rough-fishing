@@ -496,6 +496,16 @@ export function boot() {
     helpScreen(mapScreen);
   };
   $('#btn-import').onclick = () => importScreen(titleScreen);
+  // HD-2D 試作（必要になった時だけ読み込む。2D版は重くならない）
+  $('#btn-hd2d').onclick = async () => {
+    const b = $('#btn-hd2d'); b.disabled = true; b.firstChild.textContent = '読み込み中…';
+    try {
+      if (hasSave() && !G.pos) loadGame();
+      const m = await import('../hd2d/hd2d.ts');
+      m.openHD2D(() => titleScreen());
+    } catch (e) { toast('HD-2D 試作版を開けませんでした。<br>' + (e && e.message ? e.message : ''), 4000); titleScreen(); }
+    finally { b.disabled = false; b.firstChild.textContent = 'HD-2D 試作版を見る'; }
+  };
   $('#btn-continue').onclick = () => {
     if (!loadGame()) return;
     mapScreen();

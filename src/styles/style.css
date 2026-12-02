@@ -417,3 +417,29 @@ textarea.code { width: 100%; min-height: 120px; margin: 8px 0; padding: 10px; bo
   background: #0a1826; color: var(--text); font: 14px/1.4 ui-monospace, Menlo, monospace; word-break: break-all; -webkit-user-select: text; user-select: text; }
 .panel .err { color: #ffb3a8; font-size: 14px; margin: 4px 0; }
 .title-btns button.sub { min-height: 44px; font-size: 15px; background: transparent; border-color: #3c5a73; color: var(--muted); box-shadow: none; }
+
+/* =============================================================
+   HD-2D 試作
+   ============================================================= */
+.hd2d-btn { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 56px; border-radius: 12px; font-weight: 700;
+  background: linear-gradient(135deg, #3a2a6a, #1f4a7a); border: 2px solid #c9a2ff; color: #f4eaff; box-shadow: 0 0 18px rgba(180, 130, 255, .35); }
+.hd2d-btn small { font-size: 11px; font-weight: 400; color: #d8c8f4; }
+#hd.active { display: flex; flex-direction: column; height: 100vh; height: 100dvh; overflow: hidden; background: #000; padding-top: var(--safe-t); }
+.hd-view { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; }
+.hd-view canvas { display: block; width: 100%; height: 100%; }
+.hd-top { position: absolute; left: 0; right: 0; top: 0; display: flex; justify-content: space-between; align-items: flex-start; padding: 8px 10px; pointer-events: none; }
+.hd-area { padding: 4px 14px; border-radius: 16px; background: rgba(9, 22, 35, .75); border: 1.5px solid var(--line2); color: var(--line); font-weight: 700; font-size: 14px; opacity: 0; }
+.hd-area.pop { animation: areaPop 2.6s ease-out forwards; }
+.hd-fps { padding: 2px 8px; border-radius: 8px; background: rgba(0, 0, 0, .55); color: #8fe08a; font-size: 12px; }
+.hd-fps.bad { color: #ff8a7a; }
+.hd-tools { position: absolute; left: 8px; right: 8px; top: 40px; display: flex; gap: 6px; flex-wrap: wrap; }
+.hd-tools button { min-height: 36px; padding: 4px 12px; border-radius: 18px; font-size: 13px; background: rgba(9, 22, 35, .78); border: 1.5px solid #3c5a73; color: var(--text); }
+.hd-badge { font-size: 11px; color: #c9a2ff; border: 1px solid #6a4a9a; border-radius: 10px; padding: 2px 8px; }
+@media (orientation: landscape) and (max-height: 520px) {
+  #hd.active { display: block; position: relative; }
+  #hd .hd-view { position: absolute; inset: 0; }
+  #hd .m-ctrl { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; background: none; border: 0; pointer-events: none; }
+  #hd .m-ctrl > * { pointer-events: auto; }
+  #hd .m-pad button { background: rgba(27, 58, 86, .6); }
+  #hd .hd-msg { left: 200px; right: 160px; }
+}

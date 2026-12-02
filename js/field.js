@@ -6,7 +6,9 @@
 const Field = (() => {
   const VIEW_TILES = 10;          // 横に見えるマス数（縦持ち時）
   const STEP_MS = 170;            // 1マス歩く時間
-  const ENCOUNTER = 1 / 9;        // 水辺1歩ごとの遭遇率
+  const ENCOUNTER_SHORE = 1 / 4;  // 水に接したマスの遭遇率
+  const ENCOUNTER_NEAR = 1 / 6;   // 水から2〜3マス以内の遭遇率
+  const SAFE_STEPS = 2;           // 戦闘直後に遭遇しない歩数
   const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 
   let cv, cx, tile = 32, W = 0, H = 0, dpr = 1, raf = 0, active = false;
@@ -31,11 +33,20 @@ const Field = (() => {
   const bossAt = (x, y) => bossesHere().find(b => b.x === x && b.y === y);
   function walkable(x, y) { return !BLOCK.has(tileAt(x, y)) && !npcAt(x, y); }
   function nearWater(x, y) { return Object.values(DIRS).some(([dx, dy]) => WATER.has(tileAt(x + dx, y + dy))); }
+  // 一番近い水までの距離（3マスまで。なければ 99）
+  function waterDist(x, y) {
+    for (let r = 1; r <= 3; r++)
+      for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++)
+        if (Math.abs(dx) + Math.abs(dy) === r && WATER.has(tileAt(x + dx, y + dy))) return r;
+    return 99;
+  }
+  let safe = 0;
 
   // ---------- 画面 ----------
   function open() {
     if (!G.pos) G.pos = Object.assign({}, START_POS);
     P.x = G.pos.x; P.y = G.pos.y; P.dir = G.pos.dir || 'down'; P.moving = false;
+    safe = SAFE_STEPS;
     showScreen('map');
     active = true; busy = false; held = null; bobber = null; balloon = null;
     lastRegion = undefined;
@@ -104,7 +115,10 @@ const Field = (() => {
     if (door) { held = null; enterDoor(door); return; }
     // 水辺でのエンカウント
     const reg = regionAt(G.pos.map, P.x, P.y);
-    if (reg && nearWater(P.x, P.y) && Math.random() < ENCOUNTER) {
+    if (safe > 0) { safe--; return; }
+    const dist = waterDist(P.x, P.y);
+    const rate = dist === 1 ? ENCOUNTER_SHORE : dist <= 3 ? ENCOUNTER_NEAR : 0;
+    if (reg && Math.random() < rate) {
       held = null;
       await encounter(pickFish(reg), false);
     }
